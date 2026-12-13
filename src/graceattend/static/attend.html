@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GraceAttend · 课程签到</title>
+  <title>GraceAttend · 教会聚会签到</title>
   <link rel="stylesheet" href="/static/common.css" />
   <style>
     .key-gate {
@@ -29,19 +29,67 @@
       left: 0;
       right: 0;
       height: 4px;
-      background: linear-gradient(90deg, #0f172a, #4f46e5, #10b981);
+      background: linear-gradient(90deg, #172038, #b4832c, #3d5296);
     }
 
     .gate-emblem {
-      width: 52px;
-      height: 52px;
-      border-radius: 14px;
-      background: linear-gradient(145deg, #0f172a 0%, #312e81 100%);
-      color: #fff;
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #172038 0%, #2b3c6b 100%);
+      color: #f6e7c5;
       display: grid;
       place-items: center;
-      margin: 0 auto 18px;
-      box-shadow: 0 10px 24px -6px rgba(49, 46, 129, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      margin: 0 auto 16px;
+      border: 1px solid rgba(212, 175, 102, 0.42);
+      box-shadow: 0 12px 28px -6px rgba(23, 32, 56, 0.32), inset 0 1px 0 rgba(255, 244, 214, 0.28);
+    }
+
+    .gate-blessing {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0 auto 12px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--gold-soft);
+      border: 1px solid var(--gold-border);
+      color: var(--gold-deep);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .gate-footer {
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 11.8px;
+      color: var(--ink-faint);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .hero-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .hero-dove-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--gold-soft);
+      border: 1px solid var(--gold-border);
+      color: var(--gold-deep);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
     }
 
     .gate-title {
@@ -447,15 +495,15 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg class="icon" style="width:19px; height:19px;" viewBox="0 0 24 24">
-            <path d="M9 11l3 3L22 4"></path>
-            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+        <div class="brand-mark" aria-hidden="true" title="GraceAttend · 恩典考勤">
+          <svg class="icon" style="width:21px; height:21px; stroke-width:1.9;" viewBox="0 0 24 24">
+            <line x1="12" y1="3" x2="12" y2="21"></line>
+            <line x1="7" y1="8.5" x2="17" y2="8.5"></line>
           </svg>
         </div>
         <div>
           <div class="brand-title">GraceAttend</div>
-          <div class="brand-sub">局域网课程签到</div>
+          <div class="brand-sub">教会聚会与团契签到</div>
         </div>
       </div>
 
@@ -475,12 +523,23 @@
     <section id="keyGateSection" class="key-gate">
       <div class="gate-card">
         <div class="gate-emblem" aria-hidden="true">
-          <svg class="icon" style="width:24px; height:24px;" viewBox="0 0 24 24">
-            <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
+          <svg class="icon" style="width:28px; height:28px; stroke-width:1.75;" viewBox="0 0 24 24">
+            <path d="M16 7h.01"></path>
+            <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"></path>
+            <path d="m20 7 2 .5-2 .5"></path>
+            <path d="M10 18v3"></path>
+            <path d="M14 17.75V21"></path>
+            <path d="M7 18a6 6 0 0 0 3.84-10.61"></path>
           </svg>
         </div>
-        <h1 class="gate-title">输入课程签到 Key</h1>
-        <p class="gate-desc">输入管理员下发的签到 Key，验证后进入该课程分组名单签到</p>
+        <div style="text-align:center;">
+          <span class="gate-blessing">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="12" y1="3" x2="12" y2="21"></line><line x1="7" y1="8.5" x2="17" y2="8.5"></line></svg>
+            愿恩典与平安常与你同在
+          </span>
+        </div>
+        <h1 class="gate-title">输入聚会签到 Key</h1>
+        <p class="gate-desc">请输入同工下发的签到 Key，验证后即可进入对应团契 / 小组名单签到</p>
 
         <form id="keyForm">
           <div class="form-group">
@@ -495,10 +554,15 @@
             />
           </div>
           <button class="btn btn-primary btn-lg" type="submit" style="width:100%;" id="enterCourseBtn">
-            开启课程签到
+            进入聚会签到
           </button>
           <div id="keyErrorBox" class="error-inline hidden"></div>
         </form>
+
+        <div class="gate-footer">
+          <svg class="icon icon-sm" style="color:var(--gold);" viewBox="0 0 24 24"><line x1="12" y1="3" x2="12" y2="21"></line><line x1="7" y1="8.5" x2="17" y2="8.5"></line></svg>
+          <span>GraceAttend · 教会考勤系统</span>
+        </div>
       </div>
     </section>
 
@@ -508,7 +572,19 @@
         <div class="course-hero">
           <div class="course-hero-top">
             <div>
-              <h1 class="course-hero-title" id="courseTitle"></h1>
+              <div class="hero-title-row">
+                <span class="hero-dove-badge" aria-hidden="true">
+                  <svg class="icon" style="width:17px; height:17px;" viewBox="0 0 24 24">
+                    <path d="M16 7h.01"></path>
+                    <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"></path>
+                    <path d="m20 7 2 .5-2 .5"></path>
+                    <path d="M10 18v3"></path>
+                    <path d="M14 17.75V21"></path>
+                    <path d="M7 18a6 6 0 0 0 3.84-10.61"></path>
+                  </svg>
+                </span>
+                <h1 class="course-hero-title" id="courseTitle" style="margin:0;"></h1>
+              </div>
               <div style="font-size:13px; color:var(--ink-muted); display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <span class="badge badge-unmarked" id="courseGroupName"></span>
                 <span id="courseDescText"></span>

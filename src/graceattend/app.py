@@ -23,7 +23,7 @@ async def lifespan(_app: FastAPI):
 def create_app() -> FastAPI:
     app = FastAPI(
         title="GraceAttend",
-        description="轻量级局域网课程签到系统（/admin 仅本机可访问，/attend 开放局域网，Data/ 明文 JSON 存储）",
+        description="教会聚会与团契考勤签到系统（支持 /admin 与 /attend 动态本机/局域网策略、Data/ 明文 JSON 存储）",
         version="0.1.0",
         lifespan=lifespan,
     )

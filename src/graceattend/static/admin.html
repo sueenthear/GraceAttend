@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GraceAttend · 管理后台</title>
+  <title>GraceAttend · 教会考勤管理后台</title>
   <link rel="stylesheet" href="/static/common.css" />
   <style>
     /* Admin-specific refined layout */
@@ -1000,16 +1000,195 @@
     }
 
     .commit-item:last-child { border-bottom: none; }
+
+    /* Settings Sidebar Tabs + Right Content Layout */
+    .settings-layout {
+      display: grid;
+      grid-template-columns: 256px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .settings-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .settings-sidebar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: sticky;
+      top: 78px;
+    }
+
+    @media (max-width: 860px) {
+      .settings-sidebar {
+        position: static;
+        flex-direction: row;
+        overflow-x: auto;
+      }
+    }
+
+    .settings-nav-item {
+      width: 100%;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: var(--radius-md);
+      padding: 11px 13px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+
+    .settings-nav-item:hover:not(.active) {
+      background: var(--surface-subtle);
+      color: var(--ink);
+    }
+
+    .settings-nav-item.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-hover);
+    }
+
+    .settings-nav-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--surface-muted);
+      color: var(--ink-secondary);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+      transition: all 0.15s ease;
+    }
+
+    .settings-nav-item.active .settings-nav-icon {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 3px 8px rgba(79, 70, 229, 0.25);
+    }
+
+    .settings-nav-title {
+      font-size: 13.8px;
+      font-weight: 650;
+      line-height: 1.3;
+    }
+
+    .settings-nav-desc {
+      font-size: 11.6px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+
+    .settings-nav-item.active .settings-nav-desc {
+      color: #4338ca;
+      opacity: 0.85;
+    }
+
+    .settings-content {
+      min-width: 0;
+    }
+
+    /* About Software Card */
+    .about-hero {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 24px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #fdfaf3 0%, #f4f6fc 100%);
+      border: 1px solid var(--gold-border);
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .about-emblem {
+      width: 58px;
+      height: 58px;
+      border-radius: 15px;
+      background: linear-gradient(145deg, #172038 0%, #2b3c6b 100%);
+      color: #f6e7c5;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      border: 1px solid rgba(212, 175, 102, 0.4);
+      box-shadow: 0 10px 24px -6px rgba(23, 32, 56, 0.3), inset 0 1px 0 rgba(255, 244, 214, 0.25);
+    }
+
+    .dove-ornament {
+      color: var(--gold);
+      opacity: 0.28;
+      pointer-events: none;
+    }
+
+    .about-credit-box {
+      padding: 18px 20px;
+      border-radius: var(--radius-md);
+      background: var(--gold-soft);
+      border: 1px solid var(--gold-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .gemini-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5.5px 13px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #ffffff 0%, #eef2fb 100%);
+      border: 1px solid var(--accent-border);
+      color: var(--accent-hover);
+      font-size: 12.5px;
+      font-weight: 650;
+      letter-spacing: 0.01em;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .about-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+
+    .about-meta-item {
+      padding: 13px 15px;
+      border-radius: var(--radius-md);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+    }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg class="icon" style="width:19px; height:19px;" viewBox="0 0 24 24">
-            <path d="M9 11l3 3L22 4"></path>
-            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+        <div class="brand-mark" aria-hidden="true" title="GraceAttend · 恩典考勤">
+          <svg class="icon" style="width:21px; height:21px; stroke-width:1.9;" viewBox="0 0 24 24">
+            <line x1="12" y1="3" x2="12" y2="21"></line>
+            <line x1="7" y1="8.5" x2="17" y2="8.5"></line>
           </svg>
         </div>
         <div>
@@ -1020,7 +1199,7 @@
               <span id="topbarSecurityText">仅本机管理</span>
             </span>
           </div>
-          <div class="brand-sub">课程签到控制台 · 分组与排课管理</div>
+          <div class="brand-sub">教会聚会考勤控制台 · 团契分组与主日管理</div>
         </div>
       </div>
 
@@ -1073,7 +1252,18 @@
       <div class="partition-bar">
         <div class="partition-row">
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <h2 style="margin:0; font-size:17.5px; font-weight:750; letter-spacing:-0.02em;">签到数据总览</h2>
+            <span class="grace-motto-pill">
+              <svg class="icon icon-sm" viewBox="0 0 24 24">
+                <path d="M16 7h.01"></path>
+                <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"></path>
+                <path d="m20 7 2 .5-2 .5"></path>
+                <path d="M10 18v3"></path>
+                <path d="M14 17.75V21"></path>
+                <path d="M7 18a6 6 0 0 0 3.84-10.61"></path>
+              </svg>
+              恩典考勤
+            </span>
+            <h2 style="margin:0; font-size:17.5px; font-weight:750; letter-spacing:-0.02em;">教会聚会数据总览</h2>
             <span class="partition-scope-tag" id="ovActiveScopeTag">当前分区：全部时间 · 全部分组</span>
           </div>
           <div class="toolbar-right">
@@ -1295,7 +1485,7 @@
 
       <div id="coursesContainer" class="course-grid"></div>
       <div id="coursesEmpty" class="card empty-state hidden">
-        暂无符合条件的课程。请先在「分组管理」创建分组，然后点击右上角「新建课程」。
+        暂无符合条件的聚会或课程。请先在「分组管理」创建团契/小组，然后点击右上角「新建课程」。
       </div>
     </section>
 
@@ -1372,7 +1562,7 @@
       <div class="toolbar">
         <div>
           <h2 style="margin:0; font-size:18px; font-weight:750; letter-spacing:-0.02em;">应用设置</h2>
-          <div class="form-hint" style="margin-top:2px;">配置两大主路由的网络开放范围（热生效无需重启），并实时查看明文 JSON 存储状态</div>
+          <div class="form-hint" style="margin-top:2px;">选择左侧配置项，管理路由开放范围、远程仓库更新与明文 JSON 存储状态</div>
         </div>
         <div class="toolbar-right">
           <button class="btn" id="refreshSettingsBtn" type="button">
@@ -1382,8 +1572,54 @@
         </div>
       </div>
 
-      <!-- 1. Connection & Route Access Policy -->
-      <div class="card" style="margin-bottom:18px;">
+      <div class="settings-layout">
+        <!-- Left Vertical Tabs -->
+        <nav class="settings-sidebar" id="settingsSidebarNav" aria-label="应用设置导航">
+          <button class="settings-nav-item active" data-settings-pane="connection" type="button">
+            <div class="settings-nav-icon">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
+            </div>
+            <div>
+              <div class="settings-nav-title">连接与权限</div>
+              <div class="settings-nav-desc">路由开放对象与入口地址</div>
+            </div>
+          </button>
+
+          <button class="settings-nav-item" data-settings-pane="update" type="button">
+            <div class="settings-nav-icon">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            </div>
+            <div>
+              <div class="settings-nav-title">应用更新</div>
+              <div class="settings-nav-desc">远程仓库版本检测与拉取</div>
+            </div>
+          </button>
+
+          <button class="settings-nav-item" data-settings-pane="storage" type="button">
+            <div class="settings-nav-icon">
+              <svg class="icon" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+            </div>
+            <div>
+              <div class="settings-nav-title">存储情况</div>
+              <div class="settings-nav-desc">Data/ 明文 JSON 与磁盘</div>
+            </div>
+          </button>
+
+          <button class="settings-nav-item" data-settings-pane="about" type="button">
+            <div class="settings-nav-icon">
+              <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            </div>
+            <div>
+              <div class="settings-nav-title">关于软件</div>
+              <div class="settings-nav-desc">版本、作者与项目信息</div>
+            </div>
+          </button>
+        </nav>
+
+        <!-- Right Content Area -->
+        <div class="settings-content">
+          <!-- 1. Connection & Route Access Policy -->
+          <div class="card" id="settings-pane-connection">
         <div class="card-header">
           <div>
             <h3 class="card-title">连接与路由开放策略</h3>
@@ -1462,7 +1698,7 @@
       </div>
 
       <!-- 2. App Update (Matched Git Remote) -->
-      <div class="card" style="margin-bottom:18px;">
+      <div class="card hidden" id="settings-pane-update">
         <div class="card-header">
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
             <h3 class="card-title">应用更新</h3>
@@ -1522,7 +1758,7 @@
       </div>
 
       <!-- 3. Storage Status & Plain-Text JSON Explorer -->
-      <div class="card">
+      <div class="card hidden" id="settings-pane-storage">
         <div class="card-header">
           <div>
             <h3 class="card-title">存储情况</h3>
@@ -1603,6 +1839,83 @@
           <div id="storageFilesEmpty" class="empty-state hidden" style="padding:28px;">暂无数据文件</div>
         </div>
       </div>
+
+      <!-- 4. About Software -->
+      <div class="card hidden" id="settings-pane-about">
+        <div class="card-header">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <svg class="icon" style="color:var(--gold);" viewBox="0 0 24 24">
+              <line x1="12" y1="3" x2="12" y2="21"></line>
+              <line x1="7" y1="8.5" x2="17" y2="8.5"></line>
+            </svg>
+            <h3 class="card-title">关于软件</h3>
+          </div>
+          <span class="badge badge-not_started mono">v0.1.0</span>
+        </div>
+        <div class="card-body">
+          <div class="about-hero">
+            <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">
+              <div class="about-emblem" aria-hidden="true">
+                <svg class="icon" style="width:28px; height:28px; stroke-width:1.9;" viewBox="0 0 24 24">
+                  <line x1="12" y1="3" x2="12" y2="21"></line>
+                  <line x1="7" y1="8.5" x2="17" y2="8.5"></line>
+                </svg>
+              </div>
+              <div>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span style="font-size:21px; font-weight:750; letter-spacing:-0.025em; color:var(--ink);">GraceAttend</span>
+                  <span class="grace-motto-pill">恩典与平安</span>
+                </div>
+                <div style="font-size:13.2px; color:var(--ink-muted); margin-top:4px;">
+                  专为教会聚会、团契与主日学打造的轻量级局域网考勤签到系统
+                </div>
+              </div>
+            </div>
+            <svg class="dove-ornament" style="width:74px; height:74px; stroke:currentColor; stroke-width:1.35; fill:none; stroke-linecap:round; stroke-linejoin:round;" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M16 7h.01"></path>
+              <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"></path>
+              <path d="m20 7 2 .5-2 .5"></path>
+              <path d="M10 18v3"></path>
+              <path d="M14 17.75V21"></path>
+              <path d="M7 18a6 6 0 0 0 3.84-10.61"></path>
+            </svg>
+          </div>
+
+          <div class="about-credit-box">
+            <div>
+              <div style="font-size:11.8px; font-weight:600; color:var(--gold-deep); margin-bottom:4px;">作者与致谢 · 荣神益人</div>
+              <div style="font-size:18px; font-weight:750; letter-spacing:-0.015em; color:var(--ink);">
+                Sue Enthear
+              </div>
+            </div>
+            <span class="gemini-pill">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z"></path></svg>
+              powered by Gemini
+            </span>
+          </div>
+
+          <div class="about-meta-grid">
+            <div class="about-meta-item">
+              <div class="update-box-title">署名</div>
+              <div style="font-weight:650; margin-top:4px;">Sue Enthear powered by Gemini</div>
+            </div>
+            <div class="about-meta-item">
+              <div class="update-box-title">适用场景</div>
+              <div style="font-size:13px; font-weight:600; margin-top:4px;">主日崇拜 · 团契小组 · 查经班 · 诗班考勤</div>
+            </div>
+            <div class="about-meta-item">
+              <div class="update-box-title">技术栈与存储</div>
+              <div class="mono" style="font-size:12.2px; font-weight:600; margin-top:4px;">Python · uv · FastAPI · Data/ 明文 JSON</div>
+            </div>
+            <div class="about-meta-item">
+              <div class="update-box-title">项目仓库</div>
+              <div class="mono" style="font-size:12px; color:var(--ink-secondary); margin-top:4px; word-break:break-all;">https://github.com/sueenthear/GraceAttend.git</div>
+            </div>
+          </div>
+        </div>
+      </div>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -1617,12 +1930,12 @@
         <div class="modal-body">
           <input type="hidden" id="groupFormId" />
           <div class="form-group">
-            <label class="form-label" for="groupNameInput">分组名称 *</label>
-            <input class="input" id="groupNameInput" required maxlength="120" placeholder="例如：计算机2026级1班" />
+            <label class="form-label" for="groupNameInput">分组 / 团契名称 *</label>
+            <input class="input" id="groupNameInput" required maxlength="120" placeholder="例如：青年团契 / 诗班 / 慕道班" />
           </div>
           <div class="form-group" style="margin-bottom:0;">
             <label class="form-label" for="groupDescInput">分组描述</label>
-            <textarea class="textarea" id="groupDescInput" placeholder="可选说明，如班级简介、所属学院等..."></textarea>
+            <textarea class="textarea" id="groupDescInput" placeholder="可选说明，如团契简介、聚会地点、负责同工等..."></textarea>
           </div>
         </div>
         <div class="modal-footer">
@@ -1645,15 +1958,15 @@
           <input type="hidden" id="memberFormId" />
           <div class="form-group">
             <label class="form-label" for="memberNameInput">姓名 *</label>
-            <input class="input" id="memberNameInput" required maxlength="120" placeholder="例如：张三" />
+            <input class="input" id="memberNameInput" required maxlength="120" placeholder="例如：林恩典" />
           </div>
           <div class="form-group">
-            <label class="form-label" for="memberCodeInput">学号 / 编号</label>
-            <input class="input mono" id="memberCodeInput" maxlength="80" placeholder="可选，例如：2026001" />
+            <label class="form-label" for="memberCodeInput">编号 / 标识</label>
+            <input class="input mono" id="memberCodeInput" maxlength="80" placeholder="可选，例如：Y01 / 诗班01" />
           </div>
           <div class="form-group" style="margin-bottom:0;">
             <label class="form-label" for="memberNoteInput">备注</label>
-            <input class="input" id="memberNoteInput" maxlength="500" placeholder="可选，例如：班长 / 旁听" />
+            <input class="input" id="memberNoteInput" maxlength="500" placeholder="可选，例如：组长 / 司琴 / 招待 / 新朋友" />
           </div>
         </div>
         <div class="modal-footer">
@@ -1675,7 +1988,7 @@
         <div class="modal-body">
           <div class="form-group" style="margin-bottom:0;">
             <label class="form-label" for="batchMemberTextarea">每行一名成员（支持逗号、制表符或空格分隔：姓名, 编号, 备注）</label>
-            <textarea class="textarea mono" id="batchMemberTextarea" style="min-height:190px;" placeholder="张三, 2026001, 班长&#10;李四, 2026002&#10;王五"></textarea>
+            <textarea class="textarea mono" id="batchMemberTextarea" style="min-height:190px;" placeholder="林恩典, Y01, 组长&#10;苏平安, Y02, 司琴&#10;陈喜乐, Y03, 新朋友"></textarea>
             <div class="form-hint">同分组内重复成员将自动跳过，编号与备注均可省略。</div>
           </div>
         </div>
@@ -1698,8 +2011,8 @@
         <div class="modal-body">
           <input type="hidden" id="courseFormId" />
           <div class="form-group">
-            <label class="form-label" for="courseTitleInput">课程名称 *</label>
-            <input class="input" id="courseTitleInput" required maxlength="160" placeholder="例如：高等数学（第3周）" />
+            <label class="form-label" for="courseTitleInput">课程 / 聚会名称 *</label>
+            <input class="input" id="courseTitleInput" required maxlength="160" placeholder="例如：主日崇拜 / 周三祷告会 / 青年团契查经" />
           </div>
           <div class="form-group">
             <label class="form-label" for="courseGroupSelect">对应分组 *</label>
@@ -1725,8 +2038,8 @@
             </div>
           </div>
           <div class="form-group" style="margin-bottom:0;">
-            <label class="form-label" for="courseDescInput">课程说明</label>
-            <textarea class="textarea" id="courseDescInput" placeholder="可选：教室地点、主题说明等"></textarea>
+            <label class="form-label" for="courseDescInput">聚会 / 课程说明</label>
+            <textarea class="textarea" id="courseDescInput" placeholder="可选：主堂 / 副堂 201 / 讲员或主题信息等"></textarea>
           </div>
         </div>
         <div class="modal-footer">

@@ -29,6 +29,7 @@
     settingsData: null,
     storageData: null,
     updateData: null,
+    activeSettingsPane: "connection",
     storageCategoryFilter: "",
     jsonPreviewText: "",
     lanInterfaces: [],
@@ -2291,6 +2292,21 @@
       showToast(err.message, "error");
     }
   }
+
+  function switchSettingsPane(pane) {
+    state.activeSettingsPane = pane;
+    document.querySelectorAll("[data-settings-pane]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.settingsPane === pane);
+    });
+    ["connection", "update", "storage", "about"].forEach((key) => {
+      const el = document.getElementById(`settings-pane-${key}`);
+      if (el) el.classList.toggle("hidden", key !== pane);
+    });
+  }
+
+  document.querySelectorAll("[data-settings-pane]").forEach((btn) => {
+    btn.addEventListener("click", () => switchSettingsPane(btn.dataset.settingsPane));
+  });
 
   document.querySelectorAll("[data-set-admin-access]").forEach((btn) => {
     btn.addEventListener("click", () => updateRouteAccess({ admin_access: btn.dataset.setAdminAccess }));
