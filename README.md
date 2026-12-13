@@ -1,6 +1,6 @@
 # GraceAttend
 
-专为教会聚会、团契与主日学打造的轻量级局域网考勤签到 Web 系统，基于 Python (`uv`) + FastAPI 构建，数据以 **纯明文 JSON 文件** 存储在 `Data/` 目录下。
+轻量级局域网考勤签到 Web 系统，基于 Python (`uv`) + FastAPI 构建，数据以 **纯明文 JSON 文件** 存储在 `Data/` 目录下。
 
 > Author: **Sue Enthear** · powered by Gemini
 

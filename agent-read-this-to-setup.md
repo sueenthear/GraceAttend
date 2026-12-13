@@ -6,7 +6,7 @@
 
 ## 1. Project Overview
 
-**GraceAttend** is a lightweight LAN attendance & check-in web system designed for church gatherings, fellowships, and courses (by **Sue Enthear**, powered by Gemini).
+**GraceAttend** is a lightweight LAN attendance & check-in web system for groups, sessions, and courses (by **Sue Enthear**, powered by Gemini).
 
 - **Runtime**: Python `>= 3.13` managed via [`uv`](https://docs.astral.sh/uv/)
 - **Backend**: FastAPI + Uvicorn (zero external database required)
