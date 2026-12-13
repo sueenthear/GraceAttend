@@ -50,6 +50,9 @@ uv run pytest -v
 
 # 4. Start the server (listens on 0.0.0.0:8000 by default)
 uv run graceattend
+# Or use the quick launcher:
+# - Windows: double-click start.bat
+# - macOS:   double-click start.command (or run ./start.command)
 ```
 
 Optional CLI flags & environment variables:
