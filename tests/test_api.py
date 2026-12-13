@@ -571,3 +571,62 @@ def test_git_updater_detects_and_pulls_from_remote(tmp_path: Path):
     assert pulled["updated"] is True
     assert pulled["status"]["status_code"] == "up_to_date"
     assert (local_work / "hello.txt").read_text(encoding="utf-8") == "v2\n"
+
+
+# ---------- 7. Verse Library & /attend Public Scrolling Verses ----------
+
+
+def test_verse_library_and_public_attend_verses(
+    local_client: TestClient, lan_client: TestClient, test_data_dir: Path
+):
+    # LAN cannot access admin verse endpoints, but CAN fetch /api/attend/public/verses
+    assert lan_client.get("/api/system/verses").status_code == 403
+    pub0 = lan_client.get("/api/attend/public/verses")
+    assert pub0.status_code == 200
+    pub0_data = pub0.json()
+    assert pub0_data["enabled"] is True
+    assert len(pub0_data["verses"]) == 200
+    assert (test_data_dir / "verses.json").exists()
+
+    # Admin inspects verse bank (200 verses across 7 categories)
+    adm = local_client.get("/api/system/verses").json()
+    assert adm["total_count"] == 200
+    assert adm["active_count"] == 200
+    assert len(adm["categories"]) == 7
+
+    # Filter enabled_categories to only '安慰'
+    cfg = local_client.put(
+        "/api/system/verses/config",
+        json={"interval_seconds": 12, "shuffle": False, "enabled_categories": ["安慰"]},
+    )
+    assert cfg.status_code == 200
+    assert cfg.json()["interval_seconds"] == 12
+    pub1 = lan_client.get("/api/attend/public/verses").json()
+    assert pub1["interval_seconds"] == 12
+    assert pub1["shuffle"] is False
+    assert len(pub1["verses"]) > 0
+    assert all(v["category"] == "安慰" for v in pub1["verses"])
+
+    # Create, update, and delete a custom verse
+    created = local_client.post(
+        "/api/system/verses",
+        json={"category": "安慰", "reference": "诗篇 1:1", "text": "自定义测试金句"},
+    )
+    assert created.status_code == 201
+    vid = created.json()["id"]
+    upd = local_client.put(f"/api/system/verses/{vid}", json={"text": "更新后测试金句"})
+    assert upd.status_code == 200
+    assert upd.json()["text"] == "更新后测试金句"
+    assert local_client.delete(f"/api/system/verses/{vid}").status_code == 204
+
+    # Turning enabled=False hides verses on /attend
+    local_client.put("/api/system/verses/config", json={"enabled": False})
+    pub_off = lan_client.get("/api/attend/public/verses").json()
+    assert pub_off["enabled"] is False
+    assert pub_off["verses"] == []
+
+    # Reset restores all 200 enabled verses
+    reset = local_client.post("/api/system/verses/reset")
+    assert reset.status_code == 200
+    assert reset.json()["total_count"] == 200
+    assert reset.json()["active_count"] == 200

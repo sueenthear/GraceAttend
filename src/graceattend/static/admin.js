@@ -29,6 +29,9 @@
     settingsData: null,
     storageData: null,
     updateData: null,
+    versesData: null,
+    versesPage: 1,
+    versesPageSize: 20,
     activeSettingsPane: "connection",
     storageCategoryFilter: "",
     jsonPreviewText: "",
@@ -1952,22 +1955,220 @@
 
   async function loadSettingsAndStorage(silent = true) {
     try {
-      const [settingsRes, storageRes, updateRes] = await Promise.all([
+      const [settingsRes, storageRes, updateRes, versesRes] = await Promise.all([
         api("/api/system/settings"),
         api("/api/system/storage"),
         api("/api/system/update/status?fetch=false"),
+        api("/api/system/verses"),
       ]);
       state.settingsData = settingsRes;
       state.storageData = storageRes;
       state.updateData = updateRes;
+      state.versesData = versesRes;
       updateTopbarSecurityBadge(settingsRes.settings);
       renderSettingsPanel();
+      renderVersesPanel();
       renderUpdatePanel();
       renderStoragePanel();
-      if (!silent) showToast("应用设置、版本与存储状态已刷新", "success");
+      if (!silent) showToast("应用设置、金句库、版本与存储状态已刷新", "success");
     } catch (err) {
       showToast(err.message, "error");
     }
+  }
+
+  // ==================== VERSE LIBRARY MANAGEMENT ====================
+  async function reloadVerses(silent = true) {
+    try {
+      state.versesData = await api("/api/system/verses");
+      renderVersesPanel();
+      if (!silent) showToast("金句库已更新", "success");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  function renderVersesPanel() {
+    const v = state.versesData;
+    if (!v) return;
+
+    document.getElementById("versesCountBadge").textContent =
+      `${v.active_count} / ${v.total_count} 条生效`;
+
+    document.querySelectorAll("[data-verses-enabled]").forEach((btn) => {
+      const val = btn.dataset.versesEnabled === "true";
+      btn.className = "scope-btn";
+      if (val === v.enabled) {
+        btn.classList.add("active", val ? "active-lan" : "active-local");
+      }
+    });
+
+    const intervalSel = document.getElementById("versesIntervalSelect");
+    if (!Array.from(intervalSel.options).some((o) => Number(o.value) === v.interval_seconds)) {
+      const opt = document.createElement("option");
+      opt.value = String(v.interval_seconds);
+      opt.textContent = `${v.interval_seconds} 秒`;
+      intervalSel.appendChild(opt);
+    }
+    intervalSel.value = String(v.interval_seconds);
+
+    document.querySelectorAll("[data-verses-shuffle]").forEach((btn) => {
+      const val = btn.dataset.versesShuffle === "true";
+      btn.className = "scope-btn";
+      if (val === v.shuffle) {
+        btn.classList.add("active", "active-local");
+      }
+    });
+
+    // Category enable toggles
+    const catWrap = document.getElementById("versesCategoryToggles");
+    catWrap.innerHTML = (v.categories || [])
+      .map(
+        (c) => `
+      <button type="button" class="verse-cat-chip ${c.enabled ? "enabled" : ""}" data-toggle-verse-cat="${escapeHtml(c.name)}">
+        <span>${escapeHtml(c.name)}</span>
+        <span class="mono" style="opacity:0.78;">${c.count}</span>
+      </button>
+    `
+      )
+      .join("");
+
+    catWrap.querySelectorAll("[data-toggle-verse-cat]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const cat = btn.dataset.toggleVerseCat;
+        const current = new Set(state.versesData.enabled_categories || []);
+        if (current.has(cat)) current.delete(cat);
+        else current.add(cat);
+        try {
+          state.versesData = await api("/api/system/verses/config", {
+            method: "PUT",
+            body: { enabled_categories: Array.from(current) },
+          });
+          renderVersesPanel();
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    });
+
+    // Sync filter dropdown
+    const catFilter = document.getElementById("versesCategoryFilter");
+    const prevFilter = catFilter.value;
+    catFilter.innerHTML =
+      `<option value="">全部分类 (${v.total_count})</option>` +
+      (v.categories || [])
+        .map(
+          (c) =>
+            `<option value="${escapeHtml(c.name)}" ${c.name === prevFilter ? "selected" : ""}>${escapeHtml(c.name)} (${c.count})</option>`
+        )
+        .join("");
+
+    renderVersesTable();
+  }
+
+  function renderVersesTable() {
+    const v = state.versesData;
+    if (!v) return;
+
+    const kw = document.getElementById("versesSearchInput").value.trim().toLowerCase();
+    const cat = document.getElementById("versesCategoryFilter").value;
+    const filtered = (v.items || []).filter((it) => {
+      if (cat && it.category !== cat) return false;
+      if (!kw) return true;
+      return (
+        String(it.text || "").toLowerCase().includes(kw) ||
+        String(it.reference || "").toLowerCase().includes(kw) ||
+        String(it.category || "").toLowerCase().includes(kw)
+      );
+    });
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / state.versesPageSize));
+    if (state.versesPage > totalPages) state.versesPage = totalPages;
+    if (state.versesPage < 1) state.versesPage = 1;
+
+    const startIdx = (state.versesPage - 1) * state.versesPageSize;
+    const pageItems = filtered.slice(startIdx, startIdx + state.versesPageSize);
+
+    document.getElementById("versesPageInfo").textContent =
+      `共 ${filtered.length} 条 · 第 ${state.versesPage} / ${totalPages} 页`;
+    document.getElementById("versesPrevPageBtn").disabled = state.versesPage <= 1;
+    document.getElementById("versesNextPageBtn").disabled = state.versesPage >= totalPages;
+
+    const tbody = document.getElementById("versesTableBody");
+    const emptyEl = document.getElementById("versesEmpty");
+    if (!pageItems.length) {
+      tbody.innerHTML = "";
+      emptyEl.classList.remove("hidden");
+      return;
+    }
+
+    emptyEl.classList.add("hidden");
+    tbody.innerHTML = pageItems
+      .map(
+        (it) => `
+      <tr>
+        <td><span class="badge badge-not_started">${escapeHtml(it.category)}</span></td>
+        <td class="mono" style="font-size:12.2px; color:var(--ink-secondary);">${escapeHtml(it.reference || "-")}</td>
+        <td class="verse-text-cell">${escapeHtml(it.text)}</td>
+        <td>
+          <button type="button" class="badge ${it.enabled ? "badge-normal" : "badge-unmarked"}" style="cursor:pointer;" data-toggle-verse-id="${it.id}" title="点击切换该条金句启用状态">
+            ${it.enabled ? "启用" : "停用"}
+          </button>
+        </td>
+        <td>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-sm" data-edit-verse="${it.id}" type="button">编辑</button>
+            <button class="btn btn-danger btn-sm" data-delete-verse="${it.id}" type="button">删除</button>
+          </div>
+        </td>
+      </tr>
+    `
+      )
+      .join("");
+
+    tbody.querySelectorAll("[data-toggle-verse-id]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.dataset.toggleVerseId);
+        const item = (state.versesData.items || []).find((x) => x.id === id);
+        if (!item) return;
+        try {
+          await api(`/api/system/verses/${id}`, {
+            method: "PUT",
+            body: { enabled: !item.enabled },
+          });
+          await reloadVerses(true);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    });
+
+    tbody.querySelectorAll("[data-edit-verse]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = Number(btn.dataset.editVerse);
+        const item = (state.versesData.items || []).find((x) => x.id === id);
+        if (!item) return;
+        document.getElementById("verseModalTitle").textContent = "编辑金句";
+        document.getElementById("verseFormId").value = item.id;
+        document.getElementById("verseCategoryInput").value = item.category;
+        document.getElementById("verseRefInput").value = item.reference;
+        document.getElementById("verseTextInput").value = item.text;
+        openModal("verseModal");
+      });
+    });
+
+    tbody.querySelectorAll("[data-delete-verse]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.dataset.deleteVerse);
+        if (!confirm("确定删除这条金句？")) return;
+        try {
+          await api(`/api/system/verses/${id}`, { method: "DELETE" });
+          showToast("金句已删除", "success");
+          await reloadVerses(true);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    });
   }
 
   function renderUpdatePanel() {
@@ -2298,7 +2499,7 @@
     document.querySelectorAll("[data-settings-pane]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.settingsPane === pane);
     });
-    ["connection", "update", "storage", "about"].forEach((key) => {
+    ["connection", "verses", "update", "storage", "about"].forEach((key) => {
       const el = document.getElementById(`settings-pane-${key}`);
       if (el) el.classList.toggle("hidden", key !== pane);
     });
@@ -2328,6 +2529,150 @@
   });
   document.getElementById("copyJsonPreviewBtn").addEventListener("click", () => {
     copyText(state.jsonPreviewText, "JSON 明文内容");
+  });
+
+  // Verse library event bindings
+  document.querySelectorAll("[data-verses-enabled]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        state.versesData = await api("/api/system/verses/config", {
+          method: "PUT",
+          body: { enabled: btn.dataset.versesEnabled === "true" },
+        });
+        renderVersesPanel();
+        showToast(
+          state.versesData.enabled ? "已开启 /attend 滚动金句" : "已关闭 /attend 滚动金句",
+          "success"
+        );
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+  });
+
+  document.getElementById("versesIntervalSelect").addEventListener("change", async (e) => {
+    try {
+      state.versesData = await api("/api/system/verses/config", {
+        method: "PUT",
+        body: { interval_seconds: Number(e.target.value) },
+      });
+      renderVersesPanel();
+      showToast(`轮播间隔已更新为 ${e.target.value} 秒`, "success");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  document.querySelectorAll("[data-verses-shuffle]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        state.versesData = await api("/api/system/verses/config", {
+          method: "PUT",
+          body: { shuffle: btn.dataset.versesShuffle === "true" },
+        });
+        renderVersesPanel();
+        showToast(state.versesData.shuffle ? "已切换为随机轮播" : "已切换为顺序轮播", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+  });
+
+  document.getElementById("versesSearchInput").addEventListener("input", () => {
+    state.versesPage = 1;
+    renderVersesTable();
+  });
+  document.getElementById("versesCategoryFilter").addEventListener("change", () => {
+    state.versesPage = 1;
+    renderVersesTable();
+  });
+  document.getElementById("versesPrevPageBtn").addEventListener("click", () => {
+    state.versesPage -= 1;
+    renderVersesTable();
+  });
+  document.getElementById("versesNextPageBtn").addEventListener("click", () => {
+    state.versesPage += 1;
+    renderVersesTable();
+  });
+
+  document.getElementById("newVerseBtn").addEventListener("click", () => {
+    document.getElementById("verseModalTitle").textContent = "新增金句";
+    document.getElementById("verseFormId").value = "";
+    document.getElementById("verseCategoryInput").value = "安慰";
+    document.getElementById("verseRefInput").value = "";
+    document.getElementById("verseTextInput").value = "";
+    openModal("verseModal");
+  });
+
+  document.getElementById("verseForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = document.getElementById("verseFormId").value;
+    const payload = {
+      category: document.getElementById("verseCategoryInput").value,
+      reference: document.getElementById("verseRefInput").value,
+      text: document.getElementById("verseTextInput").value,
+    };
+    try {
+      if (id) {
+        await api(`/api/system/verses/${id}`, { method: "PUT", body: payload });
+        showToast("金句已更新", "success");
+      } else {
+        await api("/api/system/verses", { method: "POST", body: payload });
+        showToast("金句已添加", "success");
+      }
+      closeModal("verseModal");
+      await reloadVerses(true);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  document.getElementById("batchVersesBtn").addEventListener("click", () => {
+    document.getElementById("batchVerseTextarea").value = "";
+    openModal("batchVerseModal");
+  });
+
+  document.getElementById("batchVerseForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const lines = document
+      .getElementById("batchVerseTextarea")
+      .value.split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (!lines.length) {
+      showToast("请输入至少一行金句", "error");
+      return;
+    }
+    const items = lines.map((line) => {
+      const parts = line.split(/[|\t｜]+/).map((p) => p.trim());
+      if (parts.length >= 3) {
+        return { category: parts[0] || "综合", reference: parts[1], text: parts.slice(2).join(" ") };
+      }
+      if (parts.length === 2) {
+        return { category: "综合", reference: parts[0], text: parts[1] };
+      }
+      return { category: "综合", reference: "", text: parts[0] };
+    });
+    try {
+      const res = await api("/api/system/verses/batch", { method: "POST", body: { items } });
+      showToast(`批量导入成功，新增 ${res.created_count} 条金句`, "success");
+      closeModal("batchVerseModal");
+      await reloadVerses(true);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  document.getElementById("resetVersesBtn").addEventListener("click", async () => {
+    if (!confirm("确认恢复默认 200 条金句库？自定义的增删改动将被重置。")) return;
+    try {
+      state.versesData = await api("/api/system/verses/reset", { method: "POST" });
+      state.versesPage = 1;
+      renderVersesPanel();
+      showToast("已恢复默认 200 条金句库", "success");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
   });
 
   // ==================== 10s AUTO REFRESH ====================

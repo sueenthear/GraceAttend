@@ -17,6 +17,9 @@ from graceattend.config import get_data_dir
 KEY_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 
 
+DEFAULT_VERSES_FILE = Path(__file__).resolve().parent / "default_verses.json"
+
+
 def now_local() -> datetime:
     """Return current naive local time truncated to seconds."""
     return datetime.now().replace(microsecond=0)
@@ -103,6 +106,66 @@ class JsonFileStore:
 
     def settings_path(self) -> Path:
         return self.data_dir / "settings.json"
+
+    def verses_path(self) -> Path:
+        return self.data_dir / "verses.json"
+
+    # ---------- Verse Library (Data/verses.json) ----------
+
+    def _load_bundled_default_verses(self) -> dict[str, Any]:
+        if DEFAULT_VERSES_FILE.exists():
+            raw = self._read_json(DEFAULT_VERSES_FILE)
+            return {
+                "enabled": bool(raw.get("enabled", True)),
+                "interval_seconds": int(raw.get("interval_seconds", 8)),
+                "shuffle": bool(raw.get("shuffle", True)),
+                "enabled_categories": list(raw.get("enabled_categories", [])),
+                "items": list(raw.get("items", [])),
+                "updated_at": format_iso(now_local()),
+            }
+        return {
+            "enabled": True,
+            "interval_seconds": 8,
+            "shuffle": True,
+            "enabled_categories": [],
+            "items": [],
+            "updated_at": format_iso(now_local()),
+        }
+
+    def get_verses_data(self) -> dict[str, Any]:
+        with self._lock:
+            p = self.verses_path()
+            if not p.exists():
+                data = self._load_bundled_default_verses()
+                self._write_json_atomic(p, data)
+                return data
+            raw = self._read_json(p)
+            items = list(raw.get("items", []))
+            all_cats = list(dict.fromkeys(str(i.get("category", "综合")) for i in items))
+            enabled_cats = raw.get("enabled_categories")
+            if enabled_cats is None:
+                enabled_cats = all_cats
+            return {
+                "enabled": bool(raw.get("enabled", True)),
+                "interval_seconds": max(3, min(60, int(raw.get("interval_seconds", 8)))),
+                "shuffle": bool(raw.get("shuffle", True)),
+                "enabled_categories": list(enabled_cats),
+                "items": items,
+                "updated_at": raw.get("updated_at"),
+            }
+
+    def save_verses_data(self, data: dict[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            data = dict(data)
+            data["updated_at"] = format_iso(now_local())
+            self._write_json_atomic(self.verses_path(), data)
+            return data
+
+    def reset_verses_data(self) -> dict[str, Any]:
+        with self._lock:
+            data = self._load_bundled_default_verses()
+            self._write_json_atomic(self.verses_path(), data)
+            return data
 
     # ---------- Application Settings ----------
 

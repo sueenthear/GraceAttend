@@ -1179,6 +1179,65 @@
       background: var(--surface-subtle);
       border: 1px solid var(--border);
     }
+
+    /* Verse Library Settings Styles */
+    .verse-config-box {
+      background: var(--gold-soft);
+      border: 1px solid var(--gold-border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .verse-config-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .verse-cat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink-muted);
+      font-size: 12.2px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.14s ease;
+    }
+
+    .verse-cat-chip.enabled {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .verse-text-cell {
+      max-width: 460px;
+      line-height: 1.55;
+      color: var(--ink);
+    }
+
+    .pagination-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      flex-wrap: wrap;
+    }
   </style>
 </head>
 <body>
@@ -1585,6 +1644,16 @@
             </div>
           </button>
 
+          <button class="settings-nav-item" data-settings-pane="verses" type="button">
+            <div class="settings-nav-icon">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+            </div>
+            <div>
+              <div class="settings-nav-title">金句库</div>
+              <div class="settings-nav-desc">签到页滚动金句与分类管理</div>
+            </div>
+          </button>
+
           <button class="settings-nav-item" data-settings-pane="update" type="button">
             <div class="settings-nav-icon">
               <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
@@ -1692,6 +1761,97 @@
                 </thead>
                 <tbody id="settingsEndpointsBody"></tbody>
               </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Verse Library (金句库) -->
+      <div class="card hidden" id="settings-pane-verses">
+        <div class="card-header">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <h3 class="card-title">金句库</h3>
+            <span class="badge badge-normal tabular" id="versesCountBadge">0 / 0 条生效</span>
+          </div>
+          <div class="toolbar-right">
+            <button class="btn btn-sm" id="resetVersesBtn" type="button">恢复默认 200 条</button>
+            <button class="btn btn-sm" id="batchVersesBtn" type="button">批量导入</button>
+            <button class="btn btn-primary btn-sm" id="newVerseBtn" type="button">+ 新增金句</button>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="verse-config-box">
+            <div class="verse-config-row">
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <span style="font-size:13px; font-weight:650; color:var(--ink);">/attend 滚动金句</span>
+                <div class="scope-switch" id="versesEnabledSwitch">
+                  <button class="scope-btn" data-verses-enabled="true" type="button">已开启</button>
+                  <button class="scope-btn" data-verses-enabled="false" type="button">已关闭</button>
+                </div>
+              </div>
+
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <label style="font-size:12.5px; color:var(--ink-secondary); font-weight:600; display:inline-flex; align-items:center; gap:6px;">
+                  轮播间隔
+                  <select class="select mono" id="versesIntervalSelect" style="width:auto; padding:5px 9px; font-size:12.5px;">
+                    <option value="5">5 秒</option>
+                    <option value="8">8 秒</option>
+                    <option value="10">10 秒</option>
+                    <option value="15">15 秒</option>
+                    <option value="20">20 秒</option>
+                    <option value="30">30 秒</option>
+                  </select>
+                </label>
+                <div class="scope-switch" id="versesShuffleSwitch">
+                  <button class="scope-btn" data-verses-shuffle="true" type="button">随机轮播</button>
+                  <button class="scope-btn" data-verses-shuffle="false" type="button">顺序轮播</button>
+                </div>
+              </div>
+            </div>
+
+            <div style="padding-top:10px; border-top:1px solid var(--gold-border);">
+              <div style="font-size:12px; font-weight:600; color:var(--gold-deep); margin-bottom:8px;">
+                参与 /attend 滚动的分类（点击切换启用/停用）：
+              </div>
+              <div id="versesCategoryToggles" style="display:flex; gap:7px; flex-wrap:wrap;"></div>
+            </div>
+          </div>
+
+          <div class="toolbar" style="margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div class="search-wrap">
+                <svg class="icon search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <input class="input" id="versesSearchInput" placeholder="搜索经文内容或出处..." style="width:240px;" />
+              </div>
+              <select class="select" id="versesCategoryFilter" style="width:auto;">
+                <option value="">全部分类</option>
+              </select>
+            </div>
+            <span class="form-hint" style="margin:0;">所有改动即时保存至 <code class="mono">Data/verses.json</code></span>
+          </div>
+
+          <div class="table-wrap" style="border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden;">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:86px;">分类</th>
+                  <th style="width:140px;">出处</th>
+                  <th>金句内容</th>
+                  <th style="width:86px;">状态</th>
+                  <th style="width:140px;">操作</th>
+                </tr>
+              </thead>
+              <tbody id="versesTableBody"></tbody>
+            </table>
+          </div>
+          <div id="versesEmpty" class="empty-state hidden" style="padding:28px;">没有匹配的金句</div>
+
+          <div class="pagination-bar" id="versesPaginationBar">
+            <span id="versesPageInfo">第 1 / 1 页</span>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-sm" id="versesPrevPageBtn" type="button">上一页</button>
+              <button class="btn btn-sm" id="versesNextPageBtn" type="button">下一页</button>
             </div>
           </div>
         </div>
@@ -2092,6 +2252,62 @@
           </table>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: VERSE FORM ==================== -->
+  <div class="modal-backdrop hidden" id="verseModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="card-title" id="verseModalTitle">新增金句</h3>
+        <button class="btn btn-ghost btn-sm" data-close-modal="verseModal" type="button">关闭</button>
+      </div>
+      <form id="verseForm">
+        <div class="modal-body">
+          <input type="hidden" id="verseFormId" />
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="verseCategoryInput">分类 *</label>
+              <input class="input" id="verseCategoryInput" required maxlength="40" placeholder="例如：安慰 / 爱心 / 信心" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="verseRefInput">出处</label>
+              <input class="input" id="verseRefInput" maxlength="80" placeholder="例如：诗篇 23:1" />
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="verseTextInput">金句内容 *</label>
+            <textarea class="textarea" id="verseTextInput" required maxlength="1000" style="min-height:110px;" placeholder="请输入经文或金句内容..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn" data-close-modal="verseModal" type="button">取消</button>
+          <button class="btn btn-primary" type="submit">保存金句</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: BATCH IMPORT VERSES ==================== -->
+  <div class="modal-backdrop hidden" id="batchVerseModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="card-title">批量导入金句</h3>
+        <button class="btn btn-ghost btn-sm" data-close-modal="batchVerseModal" type="button">关闭</button>
+      </div>
+      <form id="batchVerseForm">
+        <div class="modal-body">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="batchVerseTextarea">每行一条（格式：分类 | 出处 | 经文内容；也可直接写经文内容）</label>
+            <textarea class="textarea mono" id="batchVerseTextarea" style="min-height:190px;" placeholder="安慰 | 诗篇 23:1 | 耶和华是我的牧者，我必不至缺乏。&#10;盼望 | 耶利米书 29:11 | 耶和华说：我知道我向你们所怀的意念，是赐平安的意念。"></textarea>
+            <div class="form-hint">支持用竖线 `|` 或 Tab 分隔字段；若只写一段正文，将自动归入「综合」分类。</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn" data-close-modal="batchVerseModal" type="button">取消</button>
+          <button class="btn btn-primary" type="submit">开始导入</button>
+        </div>
+      </form>
     </div>
   </div>
 

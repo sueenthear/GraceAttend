@@ -32,6 +32,7 @@ uv run graceattend --host 0.0.0.0 --port 8000
 ```text
 Data/
 ├── settings.json         # 应用设置（/admin 与 /attend 的本地/局域网开放策略）
+├── verses.json           # 金句库与 /attend 滚动轮播配置（默认内置 200 条，7 大分类）
 ├── groups/
 │   ├── group_1.json      # 分组 #1 元信息 + 该分组全部 members
 │   └── group_2.json
@@ -432,6 +433,10 @@ Data/
 - `GET /api/system/storage/preview?path=groups/group_1.json`（默认仅本机）— 安全预览 `Data/` 目录下单个 JSON 文件的纯明文内容。
 - `GET /api/system/update/status?fetch=true`（默认仅本机）— 匹配当前仓库 `origin` 远程地址与分支，返回本地/远程最新提交、领先/落后提交数、工作区状态及待拉取提交日志。
 - `POST /api/system/update/pull`（默认仅本机）— 工作区干净时以 `--ff-only` 安全拉取远程更新，若依赖变更自动执行 `uv sync`。
+- `GET /api/system/verses?category=<分类>&search=<关键词>`（默认仅本机）— 查询金句库配置、分类统计与金句列表。
+- `PUT /api/system/verses/config`（默认仅本机）— 修改 `/attend` 金句滚动总开关（`enabled`）、轮播间隔（`interval_seconds`）、随机/顺序（`shuffle`）与启用分类（`enabled_categories`）。
+- `POST /api/system/verses` / `POST /api/system/verses/batch` / `PUT /api/system/verses/{id}` / `DELETE /api/system/verses/{id}` / `POST /api/system/verses/reset`（默认仅本机）— 单条/批量管理或恢复默认 200 条金句库。
+- `GET /api/attend/public/verses`（跟随 `/attend` 开放策略，默认开放局域网）— 获取当前启用的滚动金句列表供 `/attend` 页面展示。
 
 ---
 

@@ -7,7 +7,7 @@ import shutil
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from graceattend.config import get_host, get_lan_interfaces, get_port
 from graceattend.schemas import COURSE_STATUS_LABEL_MAP, STATUS_LABEL_MAP
@@ -25,6 +25,41 @@ router = APIRouter(prefix="/api/system", tags=["system"])
 class AppSettingsUpdate(BaseModel):
     admin_access: Literal["localhost", "lan"] | None = None
     attend_access: Literal["localhost", "lan"] | None = None
+
+
+class VerseConfigUpdate(BaseModel):
+    enabled: bool | None = None
+    interval_seconds: int | None = Field(default=None, ge=3, le=60)
+    shuffle: bool | None = None
+    enabled_categories: list[str] | None = None
+
+
+class VerseCreate(BaseModel):
+    category: str = Field(default="综合", min_length=1, max_length=40)
+    reference: str = Field(default="", max_length=80)
+    text: str = Field(..., min_length=1, max_length=1000)
+    enabled: bool = True
+
+    @field_validator("category", "reference", "text")
+    @classmethod
+    def strip_text(cls, v: str) -> str:
+        return v.strip()
+
+
+class VerseUpdate(BaseModel):
+    category: str | None = Field(default=None, min_length=1, max_length=40)
+    reference: str | None = Field(default=None, max_length=80)
+    text: str | None = Field(default=None, min_length=1, max_length=1000)
+    enabled: bool | None = None
+
+    @field_validator("category", "reference", "text")
+    @classmethod
+    def strip_opt(cls, v: str | None) -> str | None:
+        return v.strip() if v is not None else None
+
+
+class VerseBatchCreate(BaseModel):
+    items: list[VerseCreate] = Field(..., min_length=1)
 
 
 def _format_bytes(size: int) -> str:
@@ -244,8 +279,34 @@ def get_storage_status(store: JsonFileStore = Depends(get_store)) -> dict[str, A
                 }
             )
 
+        verses_path = store.verses_path()
+        verses_size = 0
+        if verses_path.exists():
+            stat = verses_path.stat()
+            verses_size = stat.st_size
+            try:
+                v_raw = store._read_json(verses_path)
+                v_count = len(v_raw.get("items", []))
+            except Exception:
+                v_count = 0
+            files.append(
+                {
+                    "category": "settings",
+                    "category_label": "金句库",
+                    "filename": verses_path.name,
+                    "relative_path": verses_path.name,
+                    "entity_id": None,
+                    "label": "聚会签到金句库",
+                    "item_count": v_count,
+                    "item_unit": "条金句",
+                    "size_bytes": stat.st_size,
+                    "size_human": _format_bytes(stat.st_size),
+                    "modified_at": format_iso(datetime.fromtimestamp(stat.st_mtime)),
+                }
+            )
+
         files.sort(key=lambda f: f["modified_at"], reverse=True)
-        total_size = groups_size + courses_size + settings_size
+        total_size = groups_size + courses_size + settings_size + verses_size
         disk = shutil.disk_usage(data_dir)
         disk_used_pct = round((disk.used / disk.total) * 100, 1) if disk.total > 0 else 0.0
 
@@ -322,6 +383,193 @@ def api_pull_update() -> dict[str, Any]:
         raise HTTPException(status_code=502, detail=result["message"])
     result["server_time"] = now_local().isoformat()
     return result
+
+
+# ---------- Verse Library Management (Admin) ----------
+
+
+def _build_verses_response(
+    data: dict[str, Any], *, category: str | None = None, search: str | None = None
+) -> dict[str, Any]:
+    all_items: list[dict[str, Any]] = data.get("items", [])
+    cat_counts: dict[str, int] = {}
+    for it in all_items:
+        c = str(it.get("category", "综合"))
+        cat_counts[c] = cat_counts.get(c, 0) + 1
+
+    enabled_cats = set(data.get("enabled_categories", []))
+    active_count = sum(
+        1
+        for it in all_items
+        if it.get("enabled", True) and str(it.get("category", "综合")) in enabled_cats
+    )
+
+    filtered = all_items
+    if category:
+        filtered = [it for it in filtered if it.get("category") == category]
+    if search:
+        kw = search.strip().lower()
+        filtered = [
+            it
+            for it in filtered
+            if kw in str(it.get("text", "")).lower()
+            or kw in str(it.get("reference", "")).lower()
+            or kw in str(it.get("category", "")).lower()
+        ]
+
+    categories_meta = [
+        {
+            "name": name,
+            "count": cnt,
+            "enabled": name in enabled_cats,
+        }
+        for name, cnt in cat_counts.items()
+    ]
+
+    return {
+        "enabled": bool(data.get("enabled", True)),
+        "interval_seconds": int(data.get("interval_seconds", 8)),
+        "shuffle": bool(data.get("shuffle", True)),
+        "enabled_categories": list(data.get("enabled_categories", [])),
+        "updated_at": data.get("updated_at"),
+        "total_count": len(all_items),
+        "active_count": active_count,
+        "categories": categories_meta,
+        "items": filtered,
+    }
+
+
+@router.get("/verses")
+def list_verses(
+    category: str | None = Query(default=None, description="按分类筛选"),
+    search: str | None = Query(default=None, description="按经文或出处模糊搜索"),
+    store: JsonFileStore = Depends(get_store),
+) -> dict[str, Any]:
+    with store.lock:
+        data = store.get_verses_data()
+        return _build_verses_response(data, category=category, search=search)
+
+
+@router.put("/verses/config")
+def update_verses_config(
+    payload: VerseConfigUpdate, store: JsonFileStore = Depends(get_store)
+) -> dict[str, Any]:
+    with store.lock:
+        data = store.get_verses_data()
+        if payload.enabled is not None:
+            data["enabled"] = payload.enabled
+        if payload.interval_seconds is not None:
+            data["interval_seconds"] = payload.interval_seconds
+        if payload.shuffle is not None:
+            data["shuffle"] = payload.shuffle
+        if payload.enabled_categories is not None:
+            data["enabled_categories"] = list(dict.fromkeys(c.strip() for c in payload.enabled_categories if c.strip()))
+        saved = store.save_verses_data(data)
+        return _build_verses_response(saved)
+
+
+@router.post("/verses", status_code=201)
+def create_verse(
+    payload: VerseCreate, store: JsonFileStore = Depends(get_store)
+) -> dict[str, Any]:
+    if not payload.text:
+        raise HTTPException(status_code=422, detail="金句内容不能为空")
+    with store.lock:
+        data = store.get_verses_data()
+        items = data.setdefault("items", [])
+        next_id = max((int(it.get("id", 0)) for it in items), default=0) + 1
+        cat = payload.category or "综合"
+        new_item = {
+            "id": next_id,
+            "category": cat,
+            "reference": payload.reference,
+            "text": payload.text,
+            "enabled": payload.enabled,
+        }
+        items.insert(0, new_item)
+        if cat not in data.get("enabled_categories", []):
+            data.setdefault("enabled_categories", []).append(cat)
+        store.save_verses_data(data)
+        return new_item
+
+
+@router.post("/verses/batch", status_code=201)
+def batch_create_verses(
+    payload: VerseBatchCreate, store: JsonFileStore = Depends(get_store)
+) -> dict[str, Any]:
+    with store.lock:
+        data = store.get_verses_data()
+        items = data.setdefault("items", [])
+        next_id = max((int(it.get("id", 0)) for it in items), default=0) + 1
+        created: list[dict[str, Any]] = []
+        for entry in payload.items:
+            if not entry.text:
+                continue
+            cat = entry.category or "综合"
+            obj = {
+                "id": next_id,
+                "category": cat,
+                "reference": entry.reference,
+                "text": entry.text,
+                "enabled": entry.enabled,
+            }
+            next_id += 1
+            items.insert(0, obj)
+            created.append(obj)
+            if cat not in data.get("enabled_categories", []):
+                data.setdefault("enabled_categories", []).append(cat)
+        store.save_verses_data(data)
+        return {"created": created, "created_count": len(created)}
+
+
+@router.put("/verses/{verse_id}")
+def update_verse(
+    verse_id: int, payload: VerseUpdate, store: JsonFileStore = Depends(get_store)
+) -> dict[str, Any]:
+    with store.lock:
+        data = store.get_verses_data()
+        items = data.get("items", [])
+        target = next((it for it in items if int(it.get("id", -1)) == verse_id), None)
+        if target is None:
+            raise HTTPException(status_code=404, detail=f"金句 #{verse_id} 不存在")
+        if payload.category is not None:
+            if not payload.category:
+                raise HTTPException(status_code=422, detail="分类不能为空")
+            target["category"] = payload.category
+            if payload.category not in data.get("enabled_categories", []):
+                data.setdefault("enabled_categories", []).append(payload.category)
+        if payload.reference is not None:
+            target["reference"] = payload.reference
+        if payload.text is not None:
+            if not payload.text:
+                raise HTTPException(status_code=422, detail="金句内容不能为空")
+            target["text"] = payload.text
+        if payload.enabled is not None:
+            target["enabled"] = payload.enabled
+        store.save_verses_data(data)
+        return target
+
+
+@router.delete("/verses/{verse_id}", status_code=204)
+def delete_verse(verse_id: int, store: JsonFileStore = Depends(get_store)):
+    from fastapi import Response
+
+    with store.lock:
+        data = store.get_verses_data()
+        items = data.get("items", [])
+        new_items = [it for it in items if int(it.get("id", -1)) != verse_id]
+        if len(new_items) == len(items):
+            raise HTTPException(status_code=404, detail=f"金句 #{verse_id} 不存在")
+        data["items"] = new_items
+        store.save_verses_data(data)
+        return Response(status_code=204)
+
+
+@router.post("/verses/reset")
+def reset_verses(store: JsonFileStore = Depends(get_store)) -> dict[str, Any]:
+    with store.lock:
+        data = store.reset_verses_data()
+        return _build_verses_response(data)
 
 
 @router.get("/overview")

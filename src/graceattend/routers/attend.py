@@ -22,6 +22,38 @@ from graceattend.storage import JsonFileStore, format_iso, get_store, now_local,
 router = APIRouter(prefix="/api/attend", tags=["attend"])
 
 
+@router.get("/public/verses")
+def get_public_active_verses(store: JsonFileStore = Depends(get_store)) -> dict[str, Any]:
+    """Return active verses for the /attend scrolling verse ticker (open under /attend access policy)."""
+    with store.lock:
+        data = store.get_verses_data()
+        enabled = bool(data.get("enabled", True))
+        if not enabled:
+            return {
+                "enabled": False,
+                "interval_seconds": int(data.get("interval_seconds", 8)),
+                "shuffle": bool(data.get("shuffle", True)),
+                "verses": [],
+            }
+        enabled_cats = set(data.get("enabled_categories", []))
+        verses = [
+            {
+                "id": it["id"],
+                "category": it.get("category", "综合"),
+                "reference": it.get("reference", ""),
+                "text": it.get("text", ""),
+            }
+            for it in data.get("items", [])
+            if it.get("enabled", True) and it.get("category", "综合") in enabled_cats
+        ]
+        return {
+            "enabled": True,
+            "interval_seconds": int(data.get("interval_seconds", 8)),
+            "shuffle": bool(data.get("shuffle", True)),
+            "verses": verses,
+        }
+
+
 def _get_course_by_key_or_404(store: JsonFileStore, checkin_key: str) -> dict[str, Any]:
     course = store.get_course_by_key(checkin_key)
     if course is None:

@@ -18,6 +18,12 @@
     layout: loadSavedAttendLayout(),
     busyMembers: new Set(),
     pollTimer: null,
+    verses: [],
+    verseIndex: 0,
+    verseIntervalMs: 8000,
+    versePaused: false,
+    verseHoverPaused: false,
+    verseTimer: null,
   };
 
   function showToast(message, type = "info") {
@@ -446,7 +452,102 @@
     });
   });
 
+  // ==================== SCROLLING VERSE TICKER ====================
+  function shuffleArray(arr) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function renderCurrentVerse() {
+    const banner = document.getElementById("verseBanner");
+    if (!state.verses.length) {
+      banner.classList.add("hidden");
+      return;
+    }
+    banner.classList.remove("hidden");
+    const item = state.verses[state.verseIndex % state.verses.length];
+    const body = document.getElementById("verseBody");
+    document.getElementById("verseText").textContent = item.text || "";
+    document.getElementById("verseCategory").textContent = item.category || "金句";
+    document.getElementById("verseRef").textContent = item.reference ? `—— ${item.reference}` : "";
+
+    // Retrigger subtle slide-fade transition
+    body.style.animation = "none";
+    void body.offsetWidth;
+    body.style.animation = "";
+  }
+
+  function stepVerse(delta) {
+    if (!state.verses.length) return;
+    state.verseIndex = (state.verseIndex + delta + state.verses.length) % state.verses.length;
+    renderCurrentVerse();
+  }
+
+  function restartVerseTimer() {
+    if (state.verseTimer) {
+      clearInterval(state.verseTimer);
+      state.verseTimer = null;
+    }
+    if (!state.verses.length) return;
+    state.verseTimer = setInterval(() => {
+      if (state.versePaused || state.verseHoverPaused) return;
+      if (document.visibilityState !== "visible") return;
+      stepVerse(1);
+    }, state.verseIntervalMs);
+  }
+
+  function updateVersePauseIcon() {
+    const icon = document.getElementById("versePauseIcon");
+    if (!icon) return;
+    icon.innerHTML = state.versePaused
+      ? `<polygon points="6 4 20 12 6 20 6 4"></polygon>`
+      : `<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>`;
+  }
+
+  async function loadPublicVerses() {
+    try {
+      const data = await api("/api/attend/public/verses");
+      if (!data.enabled || !data.verses || !data.verses.length) {
+        state.verses = [];
+        renderCurrentVerse();
+        restartVerseTimer();
+        return;
+      }
+      state.verseIntervalMs = Math.max(3000, (data.interval_seconds || 8) * 1000);
+      state.verses = data.shuffle ? shuffleArray(data.verses) : data.verses;
+      state.verseIndex = 0;
+      renderCurrentVerse();
+      restartVerseTimer();
+    } catch {
+      // Silently ignore if verse ticker unavailable
+    }
+  }
+
+  document.getElementById("versePrevBtn").addEventListener("click", () => {
+    stepVerse(-1);
+    restartVerseTimer();
+  });
+  document.getElementById("verseNextBtn").addEventListener("click", () => {
+    stepVerse(1);
+    restartVerseTimer();
+  });
+  document.getElementById("versePauseBtn").addEventListener("click", () => {
+    state.versePaused = !state.versePaused;
+    updateVersePauseIcon();
+  });
+  document.getElementById("verseBanner").addEventListener("mouseenter", () => {
+    state.verseHoverPaused = true;
+  });
+  document.getElementById("verseBanner").addEventListener("mouseleave", () => {
+    state.verseHoverPaused = false;
+  });
+
   syncAttendLayoutUI();
+  loadPublicVerses();
 
   const initialKey = new URLSearchParams(window.location.search).get("key");
   if (initialKey) {

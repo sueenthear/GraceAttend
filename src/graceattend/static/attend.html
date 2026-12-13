@@ -92,6 +92,100 @@
       flex-shrink: 0;
     }
 
+    /* Scrolling Verse Banner on /attend */
+    .verse-banner {
+      background: linear-gradient(135deg, #fdfaf2 0%, #f8f6ef 60%, #f4f6fb 100%);
+      border: 1px solid var(--gold-border);
+      border-radius: var(--radius-lg);
+      padding: 13px 18px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-xs);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .verse-banner-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .verse-icon-box {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: #fff;
+      border: 1px solid var(--gold-border);
+      color: var(--gold-deep);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .verse-body {
+      flex: 1;
+      min-width: 0;
+      animation: verseSlideIn 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes verseSlideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .verse-text {
+      font-size: 13.8px;
+      font-weight: 500;
+      color: var(--ink);
+      line-height: 1.6;
+    }
+
+    .verse-meta-line {
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+
+    .verse-ref {
+      color: var(--gold-deep);
+      font-weight: 650;
+    }
+
+    .verse-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .verse-ctrl-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid var(--gold-border);
+      background: rgba(255, 255, 255, 0.78);
+      color: var(--gold-deep);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .verse-ctrl-btn:hover {
+      background: #fff;
+      color: var(--ink);
+      border-color: var(--gold);
+    }
+
     .gate-title {
       text-align: center;
       margin: 0 0 6px 0;
@@ -519,6 +613,41 @@
   </header>
 
   <main class="attend-container">
+    <!-- ==================== SCROLLING VERSE BANNER ==================== -->
+    <section id="verseBanner" class="verse-banner hidden" aria-live="polite">
+      <div class="verse-banner-left">
+        <div class="verse-icon-box" aria-hidden="true">
+          <svg class="icon" style="width:17px; height:17px;" viewBox="0 0 24 24">
+            <path d="M16 7h.01"></path>
+            <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"></path>
+            <path d="m20 7 2 .5-2 .5"></path>
+            <path d="M10 18v3"></path>
+            <path d="M14 17.75V21"></path>
+            <path d="M7 18a6 6 0 0 0 3.84-10.61"></path>
+          </svg>
+        </div>
+        <div class="verse-body" id="verseBody">
+          <div class="verse-text" id="verseText"></div>
+          <div class="verse-meta-line">
+            <span class="grace-motto-pill" style="padding:1.5px 8px; font-size:11px;" id="verseCategory"></span>
+            <span class="verse-ref" id="verseRef"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="verse-controls">
+        <button class="verse-ctrl-btn" id="versePrevBtn" type="button" title="上一句">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <button class="verse-ctrl-btn" id="versePauseBtn" type="button" title="暂停/继续轮播">
+          <svg class="icon icon-sm" id="versePauseIcon" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+        </button>
+        <button class="verse-ctrl-btn" id="verseNextBtn" type="button" title="下一句">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+      </div>
+    </section>
+
     <!-- ==================== STEP 1: KEY ENTRY ==================== -->
     <section id="keyGateSection" class="key-gate">
       <div class="gate-card">
