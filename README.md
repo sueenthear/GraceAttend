@@ -3,6 +3,7 @@
 轻量级局域网考勤签到 Web 系统，基于 Python (`uv`) + FastAPI 构建，数据以 **纯明文 JSON 文件** 存储在 `Data/` 目录下。
 
 > Author: **Sue Enthear** · powered by Gemini
+> 在线静态展示与交互体验页：https://sueenthear.github.io/GraceAttend/
 
 ## 核心特性
 

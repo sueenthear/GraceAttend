@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GraceAttend · 优雅的局域网考勤与签到系统</title>
+  <meta name="description" content="GraceAttend 是一款基于 Python uv + FastAPI 构建的轻量级局域网考勤签到 Web 系统，纯明文 JSON 存储、双路由动态访问隔离、四态签到与实时数据分析。" />
+  <link rel="stylesheet" href="./showcase.css" />
+</head>
+<body>
+  <!-- ==================== NAVBAR ==================== -->
+  <header class="nav">
+    <div class="nav-inner">
+      <a href="#top" class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="icon" style="width:21px; height:21px; stroke-width:1.9;" viewBox="0 0 24 24">
+            <line x1="12" y1="3" x2="12" y2="21"></line>
+            <line x1="7" y1="8.5" x2="17" y2="8.5"></line>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">GraceAttend</div>
+          <div class="brand-tag">轻量级局域网考勤签到系统</div>
+        </div>
+      </a>
+
+      <nav class="nav-links" aria-label="页面导航">
+        <a href="#demo">在线体验</a>
+        <a href="#features">核心特性</a>
+        <a href="#quickstart">快速部署</a>
+      </nav>
+
+      <div class="nav-cta">
+        <a class="btn btn-sm" href="https://github.com/sueenthear/GraceAttend/blob/master/agentuse.md" target="_blank" rel="noopener">API 文档</a>
+        <a class="btn btn-primary btn-sm" href="https://github.com/sueenthear/GraceAttend" target="_blank" rel="noopener">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
+          GitHub
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== HERO ==================== -->
+  <main id="top">
+    <section class="hero">
+      <div class="wrap">
+        <div class="hero-pill">
+          <svg class="icon icon-sm" viewBox="0 0 24 24">
+            <path d="M16 7h.01"></path>
+            <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"></path>
+            <path d="m20 7 2 .5-2 .5"></path>
+            <path d="M10 18v3"></path>
+            <path d="M14 17.75V21"></path>
+            <path d="M7 18a6 6 0 0 0 3.84-10.61"></path>
+          </svg>
+          Python 3.13 · uv · FastAPI · 纯明文 JSON 存储
+        </div>
+
+        <h1 class="hero-title">
+          <span>GraceAttend</span><br />
+          安静、优雅、开箱即用的局域网签到系统
+        </h1>
+
+        <p class="hero-desc">
+          无需安装数据库、无需外网 CDN。仅需一条 <code class="mono">uv run graceattend</code> 命令，即可启动
+          <strong>/admin（本机管理）</strong> 与 <strong>/attend（局域网签到）</strong> 双主路由，支持四态签到（迟到与早退可共选）、实时饼图、时间分区统计与 Agent 批量操作接口。
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-lg" href="#demo">立即在线交互体验</a>
+          <a class="btn btn-gold btn-lg" href="#quickstart">30 秒本地部署</a>
+          <a class="btn btn-lg" href="https://github.com/sueenthear/GraceAttend" target="_blank" rel="noopener">查看源码仓库</a>
+        </div>
+
+        <div class="hero-cmd">
+          <code>git clone https://github.com/sueenthear/GraceAttend.git && cd GraceAttend && uv sync && uv run graceattend</code>
+          <button class="btn btn-sm" id="copyHeroCmdBtn" type="button" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.2);">复制</button>
+        </div>
+
+        <div class="hero-metrics">
+          <div class="metric-chip">
+            <div class="metric-val">2 路由</div>
+            <div class="metric-lbl">/admin 管理 · /attend 签到</div>
+          </div>
+          <div class="metric-chip">
+            <div class="metric-val">0 数据库</div>
+            <div class="metric-lbl">Data/ 纯明文 JSON 单文件存储</div>
+          </div>
+          <div class="metric-chip">
+            <div class="metric-val">4 状态</div>
+            <div class="metric-lbl">正常 / 迟到 / 早退 / 缺勤（可共选）</div>
+          </div>
+          <div class="metric-chip">
+            <div class="metric-val">200 条</div>
+            <div class="metric-lbl">内置 7 分类滚动金句库</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== INTERACTIVE LIVE DEMO ==================== -->
+    <section id="demo" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Interactive Preview</div>
+          <h2 class="section-title">在线交互式预览沙盒</h2>
+          <p class="section-sub">
+            下方直接在浏览器中模拟真实签到体验：点击成员状态即可看到顶部实时饼图与 <code class="mono">Data/courses/course_1.json</code> 明文 JSON 同步变化。
+          </p>
+        </div>
+
+        <div class="demo-shell">
+          <div class="demo-chrome">
+            <div class="chrome-dots" aria-hidden="true">
+              <span class="chrome-dot" style="background:#ef4444;"></span>
+              <span class="chrome-dot" style="background:#f59e0b;"></span>
+              <span class="chrome-dot" style="background:#10b981;"></span>
+            </div>
+
+            <div class="chrome-url" id="demoUrlBar">http://192.168.5.9:8000/attend?key=GR7K9M2P</div>
+
+            <div class="demo-tabs" role="tablist">
+              <button class="demo-tab active" data-demo-tab="attend" type="button">/attend 签到页</button>
+              <button class="demo-tab" data-demo-tab="admin" type="button">/admin 课程管理</button>
+              <button class="demo-tab" data-demo-tab="json" type="button">Data/ 明文 JSON</button>
+            </div>
+          </div>
+
+          <div class="demo-body">
+            <!-- TAB 1: /attend LIVE SANDBOX -->
+            <div id="demo-pane-attend">
+              <div class="verse-banner">
+                <div class="verse-left">
+                  <div class="verse-icon" aria-hidden="true">
+                    <svg class="icon" viewBox="0 0 24 24">
+                      <path d="M16 7h.01"></path>
+                      <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"></path>
+                      <path d="m20 7 2 .5-2 .5"></path>
+                      <path d="M10 18v3"></path>
+                      <path d="M14 17.75V21"></path>
+                      <path d="M7 18a6 6 0 0 0 3.84-10.61"></path>
+                    </svg>
+                  </div>
+                  <div>
+                    <div class="verse-text" id="demoVerseText"></div>
+                    <div class="verse-meta">
+                      <span class="badge badge-gold" id="demoVerseCat">安慰</span>
+                      <span class="verse-ref" id="demoVerseRef"></span>
+                    </div>
+                  </div>
+                </div>
+                <div style="display:flex; gap:6px;">
+                  <button class="btn btn-sm" id="demoVersePrev" type="button">上一句</button>
+                  <button class="btn btn-sm" id="demoVerseNext" type="button">下一句</button>
+                </div>
+              </div>
+
+              <div class="demo-analytics">
+                <div class="pie-wrap" id="demoPieWrap"></div>
+                <div style="width:100%;">
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                      <strong style="font-size:16px;">周日小组聚会（演示）</strong>
+                      <span class="badge badge-in_progress"><span class="live-dot"></span>进行中</span>
+                      <span class="key-chip">GR7K9M2P</span>
+                    </div>
+                    <div style="display:flex; gap:6px;">
+                      <button class="btn btn-sm" id="demoLayoutToggleBtn" type="button">切换单列 / 双列</button>
+                      <button class="btn btn-sm" id="demoResetAbsentBtn" type="button">全部归位缺勤</button>
+                    </div>
+                  </div>
+                  <div class="legend-grid" id="demoLegendGrid"></div>
+                </div>
+              </div>
+
+              <div style="font-size:12.2px; color:var(--ink-muted); margin-bottom:10px;">
+                试一试：点击任意成员右侧状态按钮，<strong>「迟到」与「早退」可同时选中</strong>，再次点击已选状态将自动归位缺勤。
+              </div>
+
+              <div class="demo-members" id="demoMembersGrid"></div>
+            </div>
+
+            <!-- TAB 2: /admin COURSES SANDBOX -->
+            <div id="demo-pane-admin" class="hidden">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span class="badge badge-gold">仅本机管理（可热切换）</span>
+                  <span class="badge badge-not_started" id="demoAdminCounts">全部 3 · 进行中 1 · 未开始 1 · 已结束 1</span>
+                </div>
+                <button class="btn btn-sm" id="demoAdminLayoutBtn" type="button">切换块状 / 条状视图</button>
+              </div>
+              <div class="demo-courses-grid" id="demoCoursesGrid"></div>
+            </div>
+
+            <!-- TAB 3: PLAIN-TEXT JSON STORAGE VIEW -->
+            <div id="demo-pane-json" class="hidden">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+                <div class="demo-tabs">
+                  <button class="demo-tab active" data-json-file="course" type="button">Data/courses/course_1.json</button>
+                  <button class="demo-tab" data-json-file="group" type="button">Data/groups/group_1.json</button>
+                  <button class="demo-tab" data-json-file="settings" type="button">Data/settings.json</button>
+                </div>
+                <span style="font-size:12px; color:var(--ink-muted);">实时同步上方签到沙盒的改动</span>
+              </div>
+              <pre class="json-box" id="demoJsonPreview"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== FEATURES ==================== -->
+    <section id="features" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Architecture & Features</div>
+          <h2 class="section-title">为真实局域网考勤打磨的每一处细节</h2>
+          <p class="section-sub">从网络边界隔离、数据透明度到多维统计与 Agent 自动化，兼顾同工易用性与工程规范性。</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            </div>
+            <h3 class="feature-title">双主路由 · 动态访问隔离</h3>
+            <p class="feature-desc">默认 <code class="mono">/admin</code> 仅限本机（严格校验 TCP 来源 IP，防伪造请求头），<code class="mono">/attend</code> 开放局域网；支持在「应用设置」中热切换并自动识别多网卡 IP。</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+            </div>
+            <h3 class="feature-title">纯明文 JSON 单文件存储</h3>
+            <p class="feature-desc">无外部数据库依赖，所有数据原子写入 <code class="mono">Data/</code>：单分组一个 <code class="mono">group_*.json</code>，单课程一个 <code class="mono">course_*.json</code>，可读可备份，支持后台在线明文预览。</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            </div>
+            <h3 class="feature-title">三状态课程与手动启停</h3>
+            <p class="feature-desc">自动按时间划分为「未开始 / 进行中 / 已结束」，开课瞬间全员自动归位「缺勤」；支持手动允许签入与手动终止并同步更新显示时间，提供 10s 自动刷新。</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>
+            </div>
+            <h3 class="feature-title">时间分区总览与三维度明细</h3>
+            <p class="feature-desc">支持按今天 / 近 7 天 / 近 30 天 / 本月及自定义时间段圈定统计分区，按「课程 / 分组 / 成员」三维查看出勤率、成员逐课记录并一键导出 CSV。</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+            </div>
+            <h3 class="feature-title">200 条内置金句库</h3>
+            <p class="feature-desc">内置 7 大分类 200 条金句，签到页顶部平滑滚动展示（悬停暂停）；管理端支持总开关、间隔调节、分类筛选、增删改与批量导入。</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+            </div>
+            <h3 class="feature-title">Agent 批量接口与一键更新</h3>
+            <p class="feature-desc">配套 <code class="mono">agentuse.md</code> 与 <code class="mono">agent-read-this-to-setup.md</code>，提供分组/成员/课程批量 REST API，并在应用设置内支持匹配 Git 远程仓库一键检查与更新。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== QUICK START ==================== -->
+    <section id="quickstart" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Quick Start</div>
+          <h2 class="section-title">跨平台一键启动</h2>
+          <p class="section-sub">支持 Windows 与 macOS，自动由 <code class="mono">uv</code> 管理 Python 3.13 运行环境。</p>
+        </div>
+
+        <div class="quickstart-grid">
+          <div class="step-card">
+            <h3 style="margin:0 0 6px; font-size:17px;">命令行部署</h3>
+            <div style="font-size:13.2px; color:var(--ink-muted);">安装 <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener" style="text-decoration:underline;">uv</a> 后执行以下三步即可运行：</div>
+            <pre class="code-block">git clone https://github.com/sueenthear/GraceAttend.git
+cd GraceAttend
+uv sync
+uv run graceattend --host 0.0.0.0 --port 8000</pre>
+            <div style="margin-top:14px; font-size:13px; color:var(--ink-secondary); display:flex; gap:14px; flex-wrap:wrap;">
+              <span>本机管理：<code class="mono">http://127.0.0.1:8000/admin</code></span>
+              <span>局域网签到：<code class="mono">http://&lt;LAN-IP&gt;:8000/attend</code></span>
+            </div>
+          </div>
+
+          <div class="step-card" style="display:flex; flex-direction:column; justify-content:space-between; gap:14px;">
+            <div>
+              <h3 style="margin:0 0 6px; font-size:17px;">桌面快捷启动脚本</h3>
+              <p style="margin:0 0 12px; font-size:13.2px; color:var(--ink-muted);">克隆仓库后，双击根目录对应平台的启动文件即可免敲命令直接开服：</p>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <div class="legend-item">
+                  <strong>Windows 快捷启动</strong>
+                  <code class="mono">start.bat</code>
+                </div>
+                <div class="legend-item">
+                  <strong>macOS 快捷启动</strong>
+                  <code class="mono">start.command</code>
+                </div>
+                <div class="legend-item">
+                  <strong>AI Agent 一键部署指南</strong>
+                  <a href="https://github.com/sueenthear/GraceAttend/blob/master/agent-read-this-to-setup.md" target="_blank" rel="noopener" class="mono" style="color:var(--accent);">agent-read-this-to-setup.md</a>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <a class="btn btn-primary" href="https://github.com/sueenthear/GraceAttend" target="_blank" rel="noopener">前往 GitHub 仓库</a>
+              <a class="btn" href="https://github.com/sueenthear/GraceAttend/blob/master/agentuse.md" target="_blank" rel="noopener">查看 Agent API 手册</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="footer">
+    <div class="footer-inner">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <svg class="icon icon-sm" style="color:var(--gold);" viewBox="0 0 24 24"><line x1="12" y1="3" x2="12" y2="21"></line><line x1="7" y1="8.5" x2="17" y2="8.5"></line></svg>
+        <strong style="color:var(--ink);">GraceAttend</strong>
+        <span>· Sue Enthear powered by Gemini</span>
+      </div>
+      <div style="display:flex; gap:16px; flex-wrap:wrap;">
+        <a href="https://github.com/sueenthear/GraceAttend" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/sueenthear/GraceAttend/blob/master/agentuse.md" target="_blank" rel="noopener">agentuse.md</a>
+        <a href="https://github.com/sueenthear/GraceAttend/blob/master/agent-read-this-to-setup.md" target="_blank" rel="noopener">Setup Guide</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast hidden" id="toastBox"></div>
+  <script src="./showcase.js"></script>
+</body>
+</html>
