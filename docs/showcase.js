@@ -382,34 +382,103 @@
     renderVerse();
   });
 
-  async function copyTextSafe(text, successMsg) {
+  function execCopyFallback(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "0";
+    ta.style.left = "-9999px";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
     try {
-      await navigator.clipboard.writeText(text);
-      showToast(successMsg);
+      ok = document.execCommand("copy");
     } catch {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      ta.remove();
-      showToast(successMsg);
+      ok = false;
+    }
+    ta.remove();
+    return ok;
+  }
+
+  function flashButtonCopied(btn) {
+    if (!btn) return;
+    if (!btn.dataset.origHtml) {
+      btn.dataset.origHtml = btn.innerHTML;
+    }
+    btn.textContent = "✓ 已复制";
+    clearTimeout(btn._copyTimer);
+    btn._copyTimer = setTimeout(() => {
+      if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
+    }, 1800);
+  }
+
+  function selectElementText(el) {
+    if (!el) return;
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } catch {
+      // ignore selection error
     }
   }
 
-  document.getElementById("copyHeroCmdBtn").addEventListener("click", () => {
-    const cmd = "git clone https://github.com/sueenthear/GraceAttend.git && cd GraceAttend && uv sync && uv run graceattend";
-    copyTextSafe(cmd, "已复制一键启动命令");
-  });
+  async function copyTextSafe(text, successMsg, triggerBtn = null, fallbackSelectEl = null) {
+    // 1. Try modern Clipboard API in secure context first
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function" && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        flashButtonCopied(triggerBtn);
+        showToast(successMsg);
+        return true;
+      } catch {
+        // Fall through to synchronous execCommand fallback
+      }
+    }
 
-  function handleCopyAgentPrompt() {
-    const promptEl = document.getElementById("agentDeployPromptText");
-    if (!promptEl) return;
-    copyTextSafe(promptEl.textContent.trim(), "已复制 Agent 一键部署提示词，直接粘贴给 AI 助手即可");
+    // 2. Fallback via hidden textarea + execCommand
+    if (execCopyFallback(text)) {
+      flashButtonCopied(triggerBtn);
+      showToast(successMsg);
+      return true;
+    }
+
+    // 3. Honest fallback if browser / embedded webview blocks clipboard writes
+    if (fallbackSelectEl) {
+      fallbackSelectEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      selectElementText(fallbackSelectEl);
+    }
+    showToast("当前浏览器拦截了自动复制，已为你选中内容，请按 Ctrl+C 复制");
+    return false;
   }
 
-  document.getElementById("copyAgentPromptBtn")?.addEventListener("click", handleCopyAgentPrompt);
-  document.getElementById("copyAgentPromptHeroBtn")?.addEventListener("click", handleCopyAgentPrompt);
+  const copyHeroCmdBtn = document.getElementById("copyHeroCmdBtn");
+  copyHeroCmdBtn?.addEventListener("click", () => {
+    const cmd = "git clone https://github.com/sueenthear/GraceAttend.git && cd GraceAttend && uv sync && uv run graceattend";
+    copyTextSafe(cmd, "已复制一键启动命令", copyHeroCmdBtn);
+  });
+
+  function handleCopyAgentPrompt(btn) {
+    const promptEl = document.getElementById("agentDeployPromptText");
+    if (!promptEl) return;
+    copyTextSafe(
+      promptEl.textContent.trim(),
+      "已复制 Agent 一键部署提示词，直接粘贴给 AI 助手即可",
+      btn,
+      promptEl
+    );
+  }
+
+  const copyAgentPromptBtn = document.getElementById("copyAgentPromptBtn");
+  const copyAgentPromptHeroBtn = document.getElementById("copyAgentPromptHeroBtn");
+  copyAgentPromptBtn?.addEventListener("click", () => handleCopyAgentPrompt(copyAgentPromptBtn));
+  copyAgentPromptHeroBtn?.addEventListener("click", () => handleCopyAgentPrompt(copyAgentPromptHeroBtn));
 
   // Init
   renderVerse();
