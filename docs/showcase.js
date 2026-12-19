@@ -382,15 +382,34 @@
     renderVerse();
   });
 
-  document.getElementById("copyHeroCmdBtn").addEventListener("click", async () => {
-    const cmd = "git clone https://github.com/sueenthear/GraceAttend.git && cd GraceAttend && uv sync && uv run graceattend";
+  async function copyTextSafe(text, successMsg) {
     try {
-      await navigator.clipboard.writeText(cmd);
-      showToast("已复制一键启动命令");
+      await navigator.clipboard.writeText(text);
+      showToast(successMsg);
     } catch {
-      showToast("复制失败，请手动选中命令复制");
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      showToast(successMsg);
     }
+  }
+
+  document.getElementById("copyHeroCmdBtn").addEventListener("click", () => {
+    const cmd = "git clone https://github.com/sueenthear/GraceAttend.git && cd GraceAttend && uv sync && uv run graceattend";
+    copyTextSafe(cmd, "已复制一键启动命令");
   });
+
+  function handleCopyAgentPrompt() {
+    const promptEl = document.getElementById("agentDeployPromptText");
+    if (!promptEl) return;
+    copyTextSafe(promptEl.textContent.trim(), "已复制 Agent 一键部署提示词，直接粘贴给 AI 助手即可");
+  }
+
+  document.getElementById("copyAgentPromptBtn")?.addEventListener("click", handleCopyAgentPrompt);
+  document.getElementById("copyAgentPromptHeroBtn")?.addEventListener("click", handleCopyAgentPrompt);
 
   // Init
   renderVerse();

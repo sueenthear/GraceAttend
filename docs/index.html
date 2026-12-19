@@ -68,7 +68,10 @@
 
         <div class="hero-actions">
           <a class="btn btn-primary btn-lg" href="#demo">立即在线交互体验</a>
-          <a class="btn btn-gold btn-lg" href="#quickstart">30 秒本地部署</a>
+          <button class="btn btn-gold btn-lg" id="copyAgentPromptHeroBtn" type="button">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z"></path></svg>
+            复制 Agent 一键部署提示词
+          </button>
           <a class="btn btn-lg" href="https://github.com/sueenthear/GraceAttend" target="_blank" rel="noopener">查看源码仓库</a>
         </div>
 
@@ -318,6 +321,29 @@ uv run graceattend --host 0.0.0.0 --port 8000</pre>
               <a class="btn" href="https://github.com/sueenthear/GraceAttend/blob/master/agentuse.md" target="_blank" rel="noopener">查看 Agent API 手册</a>
             </div>
           </div>
+        </div>
+
+        <div class="agent-prompt-card">
+          <div class="agent-prompt-head">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="badge badge-gold">AI Agent 一键部署</span>
+                <h3 style="margin:0; font-size:17px;">把下方提示词直接发给你的 AI 编程助手</h3>
+              </div>
+              <div style="font-size:13px; color:var(--ink-muted); margin-top:4px;">
+                适用于 Antigravity、Claude Code、Cursor、Codex、Gemini CLI 等工具，自动完成克隆、环境同步、测试与启动。
+              </div>
+            </div>
+            <button class="btn btn-primary" id="copyAgentPromptBtn" type="button">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              复制 Agent 一键部署提示词
+            </button>
+          </div>
+          <pre class="agent-prompt-box" id="agentDeployPromptText">请帮我部署并启动 GraceAttend 考勤签到系统：
+1. 克隆仓库 https://github.com/sueenthear/GraceAttend.git 并进入项目目录；
+2. 先完整阅读根目录下的 agent-read-this-to-setup.md，严格按其中的步骤检查或安装 uv、执行 uv sync 同步 Python 3.13 环境，并运行 uv run pytest -v 验证通过；
+3. 启动服务（默认监听 0.0.0.0:8000），并告诉我本机管理后台地址（/admin）和当前电脑可用的局域网签到地址（/attend）；
+4. 如需后续批量导入分组、成员或课程，请阅读 agentuse.md 并按接口规范执行。</pre>
         </div>
       </div>
     </section>
