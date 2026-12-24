@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GraceAttend · 优雅的局域网考勤与签到系统</title>
-  <meta name="description" content="GraceAttend 是一款基于 Python uv + FastAPI 构建的轻量级局域网考勤签到 Web 系统，纯明文 JSON 存储、双路由动态访问隔离、四态签到与实时数据分析。" />
-  <link rel="stylesheet" href="./showcase.css?v=2" />
+  <meta name="description" content="GraceAttend 是一款基于 Python uv + FastAPI 构建的轻量级局域网考勤签到 Web 系统，纯明文 JSON 存储、三路由动态隔离与 Token 鉴权、五态签到（含请假）、课程批注、手机建议箱与昼夜星辰动效。" />
+  <link rel="stylesheet" href="./showcase.css?v=3" />
 </head>
 <body>
   <!-- ==================== NAVBAR ==================== -->
@@ -63,7 +63,7 @@
 
         <p class="hero-desc">
           无需安装数据库、无需外网 CDN。仅需一条 <code class="mono">uv run graceattend</code> 命令，即可启动
-          <strong>/admin（本机管理）</strong> 与 <strong>/attend（局域网签到）</strong> 双主路由，支持四态签到（迟到与早退可共选）、实时饼图、时间分区统计与 Agent 批量操作接口。
+          <strong>/admin（本机管理 · Token 鉴权）</strong>、<strong>/attend（局域网签到 · 昼夜动效）</strong> 与 <strong>/advice（手机建议箱）</strong>，支持五态签到（含请假、迟到与早退可共选）、课程批注高亮、时间分区统计与 Agent 批量操作接口。
         </p>
 
         <div class="hero-actions">
@@ -82,20 +82,20 @@
 
         <div class="hero-metrics">
           <div class="metric-chip">
-            <div class="metric-val">2 路由</div>
-            <div class="metric-lbl">/admin 管理 · /attend 签到</div>
+            <div class="metric-val">3 路由</div>
+            <div class="metric-lbl">/admin 鉴权 · /attend · /advice</div>
+          </div>
+          <div class="metric-chip">
+            <div class="metric-val">5 状态</div>
+            <div class="metric-lbl">正常 / 迟到 / 早退 / 请假 / 缺勤</div>
           </div>
           <div class="metric-chip">
             <div class="metric-val">0 数据库</div>
             <div class="metric-lbl">Data/ 纯明文 JSON 单文件存储</div>
           </div>
           <div class="metric-chip">
-            <div class="metric-val">4 状态</div>
-            <div class="metric-lbl">正常 / 迟到 / 早退 / 缺勤（可共选）</div>
-          </div>
-          <div class="metric-chip">
-            <div class="metric-val">200 条</div>
-            <div class="metric-lbl">内置 7 分类滚动金句库</div>
+            <div class="metric-val">昼夜 + 金句</div>
+            <div class="metric-lbl">2 分钟日升月落投影 · 200 条金句</div>
           </div>
         </div>
       </div>
@@ -124,6 +124,7 @@
 
             <div class="demo-tabs" role="tablist">
               <button class="demo-tab active" data-demo-tab="attend" type="button">/attend 签到页</button>
+              <button class="demo-tab" data-demo-tab="advice" type="button">/advice 建议箱</button>
               <button class="demo-tab" data-demo-tab="admin" type="button">/admin 课程管理</button>
               <button class="demo-tab" data-demo-tab="json" type="button">Data/ 明文 JSON</button>
             </div>
@@ -132,6 +133,67 @@
           <div class="demo-body">
             <!-- TAB 1: /attend LIVE SANDBOX -->
             <div id="demo-pane-attend">
+              <!-- Live Day/Night Calvary Hill + Cross Shadow Mini Preview -->
+              <div class="sky-demo-stage" aria-label="昼夜轮转与十字架投影实时预览">
+                <svg id="demoSkySvg" viewBox="0 0 1000 180" preserveAspectRatio="xMidYMax slice">
+                  <defs>
+                    <linearGradient id="demoSkyGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop id="demoSkyTop" offset="0%" stop-color="#384a7a" />
+                      <stop id="demoSkyMid" offset="56%" stop-color="#da8c7a" />
+                      <stop id="demoSkyLow" offset="100%" stop-color="#fac686" />
+                    </linearGradient>
+                    <clipPath id="demoHillClip">
+                      <path d="M 0 162 Q 240 150 520 156 C 680 156 765 112 835 112 C 895 112 945 144 1000 148 L 1000 180 L 0 180 Z" />
+                    </clipPath>
+                    <mask id="demoMoonMask" maskUnits="userSpaceOnUse" x="-20" y="-20" width="40" height="40">
+                      <rect x="-20" y="-20" width="40" height="40" fill="#fff" />
+                      <circle cx="5.5" cy="-3.5" r="11" fill="#000" opacity="0.82" />
+                    </mask>
+                  </defs>
+                  <rect width="1000" height="180" fill="url(#demoSkyGrad)" />
+                  <g id="demoStarsGroup" opacity="0"></g>
+                  <g id="demoSunGroup">
+                    <circle id="demoSunHalo" cx="140" cy="110" r="48" fill="#fde68a" opacity="0.34" />
+                    <circle id="demoSunDisc" cx="140" cy="110" r="13" fill="#fff6cc" />
+                  </g>
+                  <g id="demoMoonGroup" opacity="0">
+                    <circle id="demoMoonHalo" cx="140" cy="110" r="34" fill="#bfdbfe" opacity="0.24" />
+                    <g id="demoMoonBody" transform="translate(140,110)">
+                      <circle r="11" fill="#fefce8" mask="url(#demoMoonMask)" />
+                    </g>
+                  </g>
+                  <path id="demoHillFar" d="M 0 148 Q 220 120 460 138 T 860 128 Q 950 126 1000 138 L 1000 180 L 0 180 Z" fill="#4a4166" opacity="0.48" />
+                  <path id="demoHillNear" d="M 0 162 Q 240 150 520 156 C 680 156 765 112 835 112 C 895 112 945 144 1000 148 L 1000 180 L 0 180 Z" fill="#2c2540" />
+                  <g clip-path="url(#demoHillClip)">
+                    <polygon id="demoCrossShadow" points="" fill="#060914" opacity="0.38" />
+                  </g>
+                  <path id="demoCrossPath" d="M 832 116 L 832 77 L 809 77 L 809 71 L 832 71 L 832 50 L 838 50 L 838 71 L 861 71 L 861 77 L 838 77 L 838 116 Z" fill="#141122" />
+                </svg>
+                <div class="sky-demo-hud">
+                  <span id="demoSkyIcon">🌅</span>
+                  <span id="demoSkyPhase">晨曦 · 日升月落与十字架投影预览</span>
+                </div>
+                <button class="sky-demo-speed-btn" id="demoSkySpeedBtn" type="button">当前 4× 速览（真实为 2 分钟/周期）</button>
+              </div>
+
+              <div class="demo-analytics">
+                <div class="pie-wrap" id="demoPieWrap"></div>
+                <div style="width:100%;">
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                      <strong style="font-size:16px;">周日小组聚会（演示）</strong>
+                      <span class="badge badge-in_progress"><span class="live-dot"></span>进行中</span>
+                      <span class="key-chip">GR7K9M2P</span>
+                    </div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                      <button class="btn btn-sm" id="demoLayoutToggleBtn" type="button">切换单列 / 双列</button>
+                      <button class="btn btn-sm" id="demoResetAbsentBtn" type="button">全部归位缺勤</button>
+                    </div>
+                  </div>
+                  <div class="legend-grid" id="demoLegendGrid"></div>
+                </div>
+              </div>
+
               <div class="verse-banner">
                 <div class="verse-left">
                   <div class="verse-icon" aria-hidden="true">
@@ -158,36 +220,71 @@
                 </div>
               </div>
 
-              <div class="demo-analytics">
-                <div class="pie-wrap" id="demoPieWrap"></div>
-                <div style="width:100%;">
-                  <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                      <strong style="font-size:16px;">周日小组聚会（演示）</strong>
-                      <span class="badge badge-in_progress"><span class="live-dot"></span>进行中</span>
-                      <span class="key-chip">GR7K9M2P</span>
-                    </div>
-                    <div style="display:flex; gap:6px;">
-                      <button class="btn btn-sm" id="demoLayoutToggleBtn" type="button">切换单列 / 双列</button>
-                      <button class="btn btn-sm" id="demoResetAbsentBtn" type="button">全部归位缺勤</button>
-                    </div>
-                  </div>
-                  <div class="legend-grid" id="demoLegendGrid"></div>
+              <div class="demo-filter-bar">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <label class="demo-check-pill"><input type="checkbox" id="demoHideCheckedIn" /> 隐藏已签到</label>
+                  <label class="demo-check-pill"><input type="checkbox" id="demoHideOnLeave" /> 隐藏已请假</label>
+                  <span style="font-size:12px; color:var(--ink-muted);" id="demoVisibleCount">显示 8 / 8 人</span>
+                </div>
+                <div style="font-size:12px; color:var(--ink-muted);">
+                  悬停对应色空心框选 · 迟到与早退可共选 · 点击 <strong>+ 批注</strong> 快捷高亮成员姓名
                 </div>
               </div>
 
-              <div style="font-size:12.2px; color:var(--ink-muted); margin-bottom:10px;">
-                试一试：点击任意成员右侧状态按钮，<strong>「迟到」与「早退」可同时选中</strong>，再次点击已选状态将自动归位缺勤。
-              </div>
-
               <div class="demo-members" id="demoMembersGrid"></div>
+
+              <!-- Live Course Annotations Preview & Editor -->
+              <div class="demo-ann-panel">
+                <div>
+                  <div style="font-size:12px; font-weight:700; color:var(--gold-deep); margin-bottom:6px;">课程批注高亮预览（同步写入 course_1.json）</div>
+                  <div class="demo-ann-preview" id="demoAnnPreview"></div>
+                </div>
+                <div>
+                  <div style="font-size:12px; font-weight:600; color:var(--ink-muted); margin-bottom:6px;">批注编辑（记录请假原因与课堂琐事）</div>
+                  <textarea class="demo-ann-input" id="demoAnnInput" placeholder="点击成员卡片中的「+ 批注」快捷插入并高亮姓名..."></textarea>
+                </div>
+              </div>
             </div>
 
-            <!-- TAB 2: /admin COURSES SANDBOX -->
+            <!-- TAB 2: /advice MOBILE SANDBOX -->
+            <div id="demo-pane-advice" class="hidden">
+              <div class="advice-demo-wrap">
+                <div class="phone-frame">
+                  <div style="text-align:center; margin-bottom:12px;">
+                    <span class="badge badge-gold">手机端适配 · /advice</span>
+                    <h4 style="margin:6px 0 2px; font-size:16px;">提交改良建议</h4>
+                    <div style="font-size:12px; color:var(--ink-muted);">支持匿名或实名反馈，直达管理端建议箱</div>
+                  </div>
+                  <div class="demo-seg">
+                    <button class="demo-seg-btn active" data-demo-anon="true" type="button">匿名提交</button>
+                    <button class="demo-seg-btn" data-demo-anon="false" type="button">实名提交</button>
+                  </div>
+                  <input class="demo-field hidden" id="demoAdviceName" placeholder="您的姓名（实名必填）" />
+                  <select class="demo-field" id="demoAdviceCat">
+                    <option value="签到体验">分类：签到体验</option>
+                    <option value="功能建议">分类：功能建议</option>
+                    <option value="聚会安排">分类：聚会安排</option>
+                    <option value="其他反馈">分类：其他反馈</option>
+                  </select>
+                  <textarea class="demo-field" id="demoAdviceContent" rows="3" placeholder="写下您的想法或改进建议..."></textarea>
+                  <button class="btn btn-primary" id="demoAdviceSubmitBtn" type="button" style="width:100%;">提交建议（模拟写入 advices.json）</button>
+                </div>
+
+                <div>
+                  <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+                    <strong style="font-size:14.5px;">管理端建议箱实时同步预览</strong>
+                    <span class="badge badge-not_started" id="demoAdviceCountBadge">共 2 条建议</span>
+                  </div>
+                  <div id="demoAdviceFeed"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 3: /admin COURSES SANDBOX -->
             <div id="demo-pane-admin" class="hidden">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                  <span class="badge badge-gold">仅本机管理（可热切换）</span>
+                  <span class="badge badge-gold">仅本机管理 · Token 鉴权 (默认 Admin123)</span>
                   <span class="badge badge-not_started" id="demoAdminCounts">全部 3 · 进行中 1 · 未开始 1 · 已结束 1</span>
                 </div>
                 <button class="btn btn-sm" id="demoAdminLayoutBtn" type="button">切换块状 / 条状视图</button>
@@ -195,15 +292,16 @@
               <div class="demo-courses-grid" id="demoCoursesGrid"></div>
             </div>
 
-            <!-- TAB 3: PLAIN-TEXT JSON STORAGE VIEW -->
+            <!-- TAB 4: PLAIN-TEXT JSON STORAGE VIEW -->
             <div id="demo-pane-json" class="hidden">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
                 <div class="demo-tabs">
                   <button class="demo-tab active" data-json-file="course" type="button">Data/courses/course_1.json</button>
                   <button class="demo-tab" data-json-file="group" type="button">Data/groups/group_1.json</button>
+                  <button class="demo-tab" data-json-file="advices" type="button">Data/advices.json</button>
                   <button class="demo-tab" data-json-file="settings" type="button">Data/settings.json</button>
                 </div>
-                <span style="font-size:12px; color:var(--ink-muted);">实时同步上方签到沙盒的改动</span>
+                <span style="font-size:12px; color:var(--ink-muted);">实时同步上方沙盒的签到、批注与建议改动</span>
               </div>
               <pre class="json-box" id="demoJsonPreview"></pre>
             </div>
@@ -226,48 +324,48 @@
             <div class="feature-icon">
               <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
             </div>
-            <h3 class="feature-title">双主路由 · 动态访问隔离</h3>
-            <p class="feature-desc">默认 <code class="mono">/admin</code> 仅限本机（严格校验 TCP 来源 IP，防伪造请求头），<code class="mono">/attend</code> 开放局域网；支持在「应用设置」中热切换并自动识别多网卡 IP。</p>
+            <h3 class="feature-title">三路由隔离 · 管理员 Token 鉴权</h3>
+            <p class="feature-desc"><code class="mono">/admin</code> 默认仅限本机且启用 Token 鉴权（默认 <code class="mono">Admin123</code>，支持在设置内修改）；<code class="mono">/attend</code> 与 <code class="mono">/advice</code> 开放局域网，支持热切换策略与多网卡 IP 切换。</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            </div>
+            <h3 class="feature-title">五态签到（含请假）与隐藏筛选</h3>
+            <p class="feature-desc">支持正常 / 迟到 / 早退 / 请假 / 缺勤（迟到与早退可共选，请假独立于缺勤）；提供「隐藏已签到」「隐藏已请假」多选筛选，悬停对应色空心框选且零移位。</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+            </div>
+            <h3 class="feature-title">课程悬浮批注与成员姓名高亮</h3>
+            <p class="feature-desc">签到页右侧配有课程批注悬浮窗，成员框内可一键将姓名插入批注并高亮显示，记录请假原因与课堂琐事；管理后台支持独立窗口查看、快捷插名与编辑保存。</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+            </div>
+            <h3 class="feature-title">手机端建议箱 (`/advice`)</h3>
+            <p class="feature-desc">专为移动端优化的局域网反馈页，成员可匿名或实名提交改良建议；后台「建议箱」集中阅览、按状态筛选、标记已阅/已采纳并填写管理员备注。</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line></svg>
+            </div>
+            <h3 class="feature-title">2 分钟昼夜动效与 200 条金句库</h3>
+            <p class="feature-desc">签到页内置日升日落、月出月没、星辰闪耀与十字架随光源实时偏移的丘陵投影动效；配套 7 分类 200 条滚动金句库，支持分类筛选与批量管理。</p>
           </article>
 
           <article class="feature-card">
             <div class="feature-icon">
               <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
             </div>
-            <h3 class="feature-title">纯明文 JSON 单文件存储</h3>
-            <p class="feature-desc">无外部数据库依赖，所有数据原子写入 <code class="mono">Data/</code>：单分组一个 <code class="mono">group_*.json</code>，单课程一个 <code class="mono">course_*.json</code>，可读可备份，支持后台在线明文预览。</p>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon">
-              <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-            </div>
-            <h3 class="feature-title">三状态课程与手动启停</h3>
-            <p class="feature-desc">自动按时间划分为「未开始 / 进行中 / 已结束」，开课瞬间全员自动归位「缺勤」；支持手动允许签入与手动终止并同步更新显示时间，提供 10s 自动刷新。</p>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon">
-              <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>
-            </div>
-            <h3 class="feature-title">时间分区总览与三维度明细</h3>
-            <p class="feature-desc">支持按今天 / 近 7 天 / 近 30 天 / 本月及自定义时间段圈定统计分区，按「课程 / 分组 / 成员」三维查看出勤率、成员逐课记录并一键导出 CSV。</p>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon">
-              <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-            </div>
-            <h3 class="feature-title">200 条内置金句库</h3>
-            <p class="feature-desc">内置 7 大分类 200 条金句，签到页顶部平滑滚动展示（悬停暂停）；管理端支持总开关、间隔调节、分类筛选、增删改与批量导入。</p>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon">
-              <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
-            </div>
-            <h3 class="feature-title">Agent 批量接口与一键更新</h3>
-            <p class="feature-desc">配套 <code class="mono">agentuse.md</code> 与 <code class="mono">agent-read-this-to-setup.md</code>，提供分组/成员/课程批量 REST API，并在应用设置内支持匹配 Git 远程仓库一键检查与更新。</p>
+            <h3 class="feature-title">纯明文 JSON · 分区总览 · Agent API</h3>
+            <p class="feature-desc">单分组/单课程独立 JSON 原子存储，支持时间分区三维统计与 CSV 导出；配套 <code class="mono">agentuse.md</code> 批量接口、整齐条状课程视图与 Git 远程一键检查更新。</p>
           </article>
         </div>
       </div>
@@ -291,8 +389,9 @@ cd GraceAttend
 uv sync
 uv run graceattend --host 0.0.0.0 --port 8000</pre>
             <div style="margin-top:14px; font-size:13px; color:var(--ink-secondary); display:flex; gap:14px; flex-wrap:wrap;">
-              <span>本机管理：<code class="mono">http://127.0.0.1:8000/admin</code></span>
+              <span>本机管理：<code class="mono">http://127.0.0.1:8000/admin</code>（默认 Token：<code class="mono">Admin123</code>）</span>
               <span>局域网签到：<code class="mono">http://&lt;LAN-IP&gt;:8000/attend</code></span>
+              <span>手机建议箱：<code class="mono">http://&lt;LAN-IP&gt;:8000/advice</code></span>
             </div>
           </div>
 
@@ -342,8 +441,8 @@ uv run graceattend --host 0.0.0.0 --port 8000</pre>
           <pre class="agent-prompt-box" id="agentDeployPromptText">请帮我部署并启动 GraceAttend 考勤签到系统：
 1. 克隆仓库 https://github.com/sueenthear/GraceAttend.git 并进入项目目录；
 2. 先完整阅读根目录下的 agent-read-this-to-setup.md，严格按其中的步骤检查或安装 uv、执行 uv sync 同步 Python 3.13 环境，并运行 uv run pytest -v 验证通过；
-3. 启动服务（默认监听 0.0.0.0:8000），并告诉我本机管理后台地址（/admin）和当前电脑可用的局域网签到地址（/attend）；
-4. 如需后续批量导入分组、成员或课程，请阅读 agentuse.md 并按接口规范执行。</pre>
+3. 启动服务（默认监听 0.0.0.0:8000），并告诉我本机管理后台地址（/admin，默认鉴权 Token 为 Admin123）、当前电脑可用的局域网签到地址（/attend）以及手机端建议箱地址（/advice）；
+4. 如需后续批量导入分组、成员或课程，请阅读 agentuse.md 并在请求头携带 X-Admin-Token 按接口规范执行。</pre>
         </div>
       </div>
     </section>
@@ -366,6 +465,6 @@ uv run graceattend --host 0.0.0.0 --port 8000</pre>
   </footer>
 
   <div class="toast hidden" id="toastBox"></div>
-  <script src="./showcase.js?v=2"></script>
+  <script src="./showcase.js?v=3"></script>
 </body>
 </html>
