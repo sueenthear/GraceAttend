@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from graceattend.config import STATIC_DIR
-from graceattend.routers import attend, courses, groups, system
+from graceattend.routers import advice, attend, auth, courses, groups, system
 from graceattend.security import LocalhostAdminMiddleware
 from graceattend.storage import get_store
 
@@ -32,9 +32,11 @@ def create_app() -> FastAPI:
     app.add_middleware(LocalhostAdminMiddleware)
 
     # Register REST API routers
+    app.include_router(auth.router)
     app.include_router(groups.router)
     app.include_router(courses.router)
     app.include_router(attend.router)
+    app.include_router(advice.router)
     app.include_router(system.router)
 
     # Serve static assets
@@ -54,6 +56,11 @@ def create_app() -> FastAPI:
     @app.get("/attend/", include_in_schema=False)
     def attend_page() -> FileResponse:
         return FileResponse(STATIC_DIR / "attend.html")
+
+    @app.get("/advice", include_in_schema=False)
+    @app.get("/advice/", include_in_schema=False)
+    def advice_page() -> FileResponse:
+        return FileResponse(STATIC_DIR / "advice.html")
 
     return app
 

@@ -6,11 +6,12 @@ from datetime import datetime
 import shutil
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
 from graceattend.config import get_host, get_lan_interfaces, get_port
 from graceattend.schemas import COURSE_STATUS_LABEL_MAP, STATUS_LABEL_MAP
+from graceattend.security import ADMIN_COOKIE_NAME
 from graceattend.services import (
     build_attendance_entries_and_summary,
     compute_course_status,
@@ -25,6 +26,17 @@ router = APIRouter(prefix="/api/system", tags=["system"])
 class AppSettingsUpdate(BaseModel):
     admin_access: Literal["localhost", "lan"] | None = None
     attend_access: Literal["localhost", "lan"] | None = None
+    admin_token: str | None = Field(default=None, min_length=4, max_length=128)
+
+    @field_validator("admin_token")
+    @classmethod
+    def strip_token(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if len(cleaned) < 4:
+            raise ValueError("管理员 Token 长度至少为 4 位")
+        return cleaned
 
 
 class VerseConfigUpdate(BaseModel):
@@ -117,6 +129,15 @@ def get_system_info(request: Request, store: JsonFileStore = Depends(get_store))
         attend_urls = [fallback_url]
 
     settings = store.get_settings()
+    safe_settings = {
+        "admin_access": settings["admin_access"],
+        "attend_access": settings["attend_access"],
+        "using_default_token": settings.get("admin_token", "Admin123") == "Admin123",
+        "updated_at": settings.get("updated_at"),
+    }
+    advice_urls = [f"http://{item['ip']}:{port}/advice" for item in raw_interfaces] or [
+        f"http://127.0.0.1:{port}/advice"
+    ]
     return {
         "server_time": now_local().isoformat(),
         "port": port,
@@ -125,10 +146,12 @@ def get_system_info(request: Request, store: JsonFileStore = Depends(get_store))
         "lan_interfaces": lan_interfaces,
         "local_admin_url": f"http://127.0.0.1:{port}/admin",
         "local_attend_url": f"http://127.0.0.1:{port}/attend",
+        "local_advice_url": f"http://127.0.0.1:{port}/advice",
         "attend_urls": attend_urls,
+        "advice_urls": advice_urls,
         "data_dir": str(store.data_dir),
         "storage_format": "plain_json_per_entity",
-        "settings": settings,
+        "settings": safe_settings,
         "security_policy": {
             "admin_access": "localhost_only" if settings["admin_access"] == "localhost" else "lan_open",
             "attend_access": "localhost_only" if settings["attend_access"] == "localhost" else "lan_open",
@@ -146,18 +169,28 @@ def _build_settings_response(request: Request, store: JsonFileStore) -> dict[str
             "name": item["name"],
             "admin_url": f"http://{item['ip']}:{port}/admin",
             "attend_url": f"http://{item['ip']}:{port}/attend",
+            "advice_url": f"http://{item['ip']}:{port}/advice",
             "is_recommended": bool(item["is_recommended"]),
         }
         for item in raw_interfaces
     ]
+    token = str(settings.get("admin_token", "Admin123"))
+    masked = token[:2] + "*" * max(len(token) - 4, 2) + token[-2:] if len(token) >= 4 else "****"
     return {
         "server_time": now_local().isoformat(),
-        "settings": settings,
+        "settings": {
+            "admin_access": settings["admin_access"],
+            "attend_access": settings["attend_access"],
+            "using_default_token": token == "Admin123",
+            "admin_token_masked": masked,
+            "updated_at": settings.get("updated_at"),
+        },
         "connection": {
             "bind_host": get_host(),
             "port": port,
             "local_admin_url": f"http://127.0.0.1:{port}/admin",
             "local_attend_url": f"http://127.0.0.1:{port}/attend",
+            "local_advice_url": f"http://127.0.0.1:{port}/advice",
             "lan_interfaces": lan_interfaces,
         },
     }
@@ -173,14 +206,27 @@ def get_app_settings(request: Request, store: JsonFileStore = Depends(get_store)
 def update_app_settings(
     payload: AppSettingsUpdate,
     request: Request,
+    response: Response,
     store: JsonFileStore = Depends(get_store),
 ) -> dict[str, Any]:
-    """Update live access scope ('localhost' or 'lan') for /admin and /attend."""
+    """Update live access scope ('localhost' or 'lan') for /admin & /attend, and optionally admin_token."""
     with store.lock:
         current = store.get_settings()
         new_admin = payload.admin_access or current["admin_access"]
         new_attend = payload.attend_access or current["attend_access"]
-        store.save_settings(admin_access=new_admin, attend_access=new_attend)
+        saved = store.save_settings(
+            admin_access=new_admin,
+            attend_access=new_attend,
+            admin_token=payload.admin_token,
+        )
+        if payload.admin_token:
+            response.set_cookie(
+                key=ADMIN_COOKIE_NAME,
+                value=saved["admin_token"],
+                httponly=True,
+                samesite="lax",
+                max_age=60 * 60 * 24 * 30,
+            )
     return _build_settings_response(request, store)
 
 
@@ -305,8 +351,34 @@ def get_storage_status(store: JsonFileStore = Depends(get_store)) -> dict[str, A
                 }
             )
 
+        advices_path = store.advices_path()
+        advices_size = 0
+        if advices_path.exists():
+            stat = advices_path.stat()
+            advices_size = stat.st_size
+            try:
+                a_raw = store._read_json(advices_path)
+                a_count = len(a_raw.get("items", []))
+            except Exception:
+                a_count = 0
+            files.append(
+                {
+                    "category": "settings",
+                    "category_label": "建议箱",
+                    "filename": advices_path.name,
+                    "relative_path": advices_path.name,
+                    "entity_id": None,
+                    "label": "成员改良建议记录",
+                    "item_count": a_count,
+                    "item_unit": "条建议",
+                    "size_bytes": stat.st_size,
+                    "size_human": _format_bytes(stat.st_size),
+                    "modified_at": format_iso(datetime.fromtimestamp(stat.st_mtime)),
+                }
+            )
+
         files.sort(key=lambda f: f["modified_at"], reverse=True)
-        total_size = groups_size + courses_size + settings_size + verses_size
+        total_size = groups_size + courses_size + settings_size + verses_size + advices_size
         disk = shutil.disk_usage(data_dir)
         disk_used_pct = round((disk.used / disk.total) * 100, 1) if disk.total > 0 else 0.0
 
@@ -622,6 +694,7 @@ def get_admin_overview(
         late_only_count = 0
         early_leave_only_count = 0
         late_and_early_leave_count = 0
+        leave_count = 0
         absent_marked_count = 0
         unmarked_count = 0
 
@@ -640,6 +713,7 @@ def get_admin_overview(
                 "late_and_early_leave_count": 0,
                 "late_total_count": 0,
                 "early_leave_total_count": 0,
+                "leave_count": 0,
                 "absent_count": 0,
             }
 
@@ -657,6 +731,7 @@ def get_admin_overview(
                     "late_count": 0,
                     "early_leave_count": 0,
                     "late_and_early_leave_count": 0,
+                    "leave_count": 0,
                     "absent_count": 0,
                     "course_records": [],
                 }
@@ -710,6 +785,7 @@ def get_admin_overview(
                 late_only_count += summary.late_only_count
                 early_leave_only_count += summary.early_leave_only_count
                 late_and_early_leave_count += summary.late_and_early_leave_count
+                leave_count += summary.leave_count
                 absent_marked_count += summary.absent_marked_count
                 unmarked_count += summary.unmarked_count
 
@@ -722,6 +798,7 @@ def get_admin_overview(
                     g_stat["late_and_early_leave_count"] += summary.late_and_early_leave_count
                     g_stat["late_total_count"] += summary.late_total_count
                     g_stat["early_leave_total_count"] += summary.early_leave_total_count
+                    g_stat["leave_count"] += summary.leave_count
                     g_stat["absent_count"] += summary.absent_effective_count
 
                 for entry in entries:
@@ -740,6 +817,8 @@ def get_admin_overview(
                         m_stat["late_count"] += 1
                         m_stat["early_leave_count"] += 1
                         m_stat["late_and_early_leave_count"] += 1
+                    elif flags == {"leave"}:
+                        m_stat["leave_count"] += 1
                     else:
                         m_stat["absent_count"] += 1
 
@@ -778,8 +857,10 @@ def get_admin_overview(
                     "late_and_early_leave_count": summary.late_and_early_leave_count,
                     "late_total_count": summary.late_total_count,
                     "early_leave_total_count": summary.early_leave_total_count,
+                    "leave_count": summary.leave_count,
                     "absent_count": summary.absent_marked_count,
                     "unmarked_count": summary.unmarked_count,
+                    "has_annotations": bool(course.get("annotations", "").strip()),
                     "attendance_rate": course_rate,
                     "normal_rate": course_normal_rate,
                 }
@@ -818,7 +899,7 @@ def get_admin_overview(
         member_ranking: list[dict[str, Any]] = []
         for m_stat in member_acc.values():
             c_cnt = m_stat["courses_count"]
-            m_attended = c_cnt - m_stat["absent_count"]
+            m_attended = c_cnt - m_stat["absent_count"] - m_stat["leave_count"]
             m_stat["attendance_rate"] = round((m_attended / c_cnt) * 100, 1) if c_cnt > 0 else 0.0
             m_stat["normal_rate"] = (
                 round((m_stat["normal_count"] / c_cnt) * 100, 1) if c_cnt > 0 else 0.0
@@ -848,6 +929,7 @@ def get_admin_overview(
                 "late_and_early_leave_count": late_and_early_leave_count,
                 "late_total_count": late_only_count + late_and_early_leave_count,
                 "early_leave_total_count": early_leave_only_count + late_and_early_leave_count,
+                "leave_count": leave_count,
                 "absent_marked_count": absent_marked_count,
                 "unmarked_count": unmarked_count,
                 "overall_attendance_rate": overall_attendance_rate,

@@ -19,10 +19,12 @@ def main() -> None:
     lan_ips = get_lan_ips()
     print("=" * 60)
     print("GraceAttend 签到系统已启动")
-    print(f"  管理员后台（仅本机可访问）: http://127.0.0.1:{args.port}/admin")
+    print(f"  管理员后台（默认仅本机，Token 默认 Admin123）: http://127.0.0.1:{args.port}/admin")
     print(f"  本机签到页:               http://127.0.0.1:{args.port}/attend")
+    print(f"  本机建议箱:               http://127.0.0.1:{args.port}/advice")
     for ip in lan_ips:
         print(f"  局域网签到页（开放）:      http://{ip}:{args.port}/attend")
+        print(f"  局域网建议箱（开放）:      http://{ip}:{args.port}/advice")
     print("=" * 60)
 
     uvicorn.run(

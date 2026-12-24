@@ -30,6 +30,15 @@ def app_with_temp_store(test_data_dir: Path):
 
 @pytest.fixture()
 def local_client(app_with_temp_store):
+    return TestClient(
+        app_with_temp_store,
+        client=("127.0.0.1", 50000),
+        headers={"X-Admin-Token": "Admin123"},
+    )
+
+
+@pytest.fixture()
+def unauth_local_client(app_with_temp_store):
     return TestClient(app_with_temp_store, client=("127.0.0.1", 50000))
 
 
@@ -476,13 +485,14 @@ def test_app_settings_dynamic_access_and_storage(
     assert lan_attend_blocked.json()["code"] == "ATTEND_LOCALHOST_ONLY"
     assert local_client.get("/attend").status_code == 200
 
-    # Open /admin to LAN -> LAN can immediately access /admin & /api/groups
+    # Open /admin to LAN -> LAN can access /admin shell, and /api/groups with valid Admin Token
     s2 = local_client.put(
         "/api/system/settings", json={"admin_access": "lan", "attend_access": "lan"}
     )
     assert s2.status_code == 200
     assert lan_client.get("/admin").status_code == 200
-    assert lan_client.get("/api/groups").status_code == 200
+    assert lan_client.get("/api/groups").status_code == 401
+    assert lan_client.get("/api/groups", headers={"X-Admin-Token": "Admin123"}).status_code == 200
     assert lan_client.get("/attend").status_code == 200
 
     # Restore /admin to localhost only -> LAN blocked again immediately
@@ -630,3 +640,248 @@ def test_verse_library_and_public_attend_verses(
     assert reset.status_code == 200
     assert reset.json()["total_count"] == 200
     assert reset.json()["active_count"] == 200
+
+
+# ---------- 8. Admin Token Auth (Default Admin123, Cookie Login, Token Rotation) ----------
+
+
+def test_admin_token_auth_and_rotation(
+    unauth_local_client: TestClient, local_client: TestClient, lan_client: TestClient
+):
+    # /admin page loads without token so user sees login gate; admin APIs reject with 401
+    assert unauth_local_client.get("/admin").status_code == 200
+    r_unauth = unauth_local_client.get("/api/groups")
+    assert r_unauth.status_code == 401
+    assert r_unauth.json()["code"] == "ADMIN_AUTH_REQUIRED"
+    assert unauth_local_client.get("/api/courses").status_code == 401
+    assert unauth_local_client.get("/api/system/settings").status_code == 401
+    assert unauth_local_client.get("/api/admin/advices").status_code == 401
+
+    # Auth status before login
+    st0 = unauth_local_client.get("/api/auth/status").json()
+    assert st0["authenticated"] is False
+    assert st0["using_default_token"] is True
+
+    # Wrong token fails with 401
+    bad_login = unauth_local_client.post("/api/auth/login", json={"token": "WrongPass"})
+    assert bad_login.status_code == 401
+
+    # Default token Admin123 succeeds and sets HttpOnly cookie
+    ok_login = unauth_local_client.post("/api/auth/login", json={"token": "Admin123"})
+    assert ok_login.status_code == 200
+    assert ok_login.json()["authenticated"] is True
+    assert unauth_local_client.get("/api/groups").status_code == 200
+
+    # Bearer header also works
+    assert (
+        local_client.get("/api/groups", headers={"Authorization": "Bearer Admin123"}).status_code
+        == 200
+    )
+
+    # Rotate admin token via settings -> old token rejected, new token accepted
+    rot = unauth_local_client.put("/api/system/settings", json={"admin_token": "Grace2026!"})
+    assert rot.status_code == 200
+    assert rot.json()["settings"]["using_default_token"] is False
+
+    # Old local_client carrying X-Admin-Token: Admin123 is now rejected with 401
+    assert local_client.get("/api/groups").status_code == 401
+    # unauth_local_client had its cookie refreshed automatically by PUT /api/system/settings
+    assert unauth_local_client.get("/api/groups").status_code == 200
+    assert (
+        local_client.get("/api/groups", headers={"X-Admin-Token": "Grace2026!"}).status_code == 200
+    )
+
+    # Logout clears session cookie
+    assert unauth_local_client.post("/api/auth/logout").status_code == 200
+    assert unauth_local_client.get("/api/groups").status_code == 401
+
+    # LAN is still blocked by localhost policy before auth
+    assert lan_client.get("/api/auth/status").status_code == 403
+
+
+# ---------- 9. Leave ('请假') Status & Per-Course Annotations ('批注') ----------
+
+
+def test_leave_status_and_course_annotations(
+    local_client: TestClient, lan_client: TestClient, test_data_dir: Path
+):
+    g = local_client.post(
+        "/api/groups",
+        json={
+            "name": "主日学小组",
+            "members": [
+                {"name": "林恩典", "member_code": "G01"},
+                {"name": "苏平安", "member_code": "G02"},
+                {"name": "陈喜乐", "member_code": "G03"},
+            ],
+        },
+    ).json()
+    m1, m2, m3 = [m["id"] for m in g["members"]]
+
+    course = local_client.post(
+        "/api/courses",
+        json={
+            "title": "主日分享会",
+            "group_id": g["id"],
+            "checkin_start_time": iso_offset(-10),
+            "auto_end_time": iso_offset(50),
+        },
+    ).json()
+    key = course["checkin_key"]
+
+    # Check in m1 as normal, m2 as leave (via Chinese alias '请假'), m3 stays absent
+    assert (
+        lan_client.post(
+            f"/api/attend/{key}/checkin", json={"member_id": m1, "statuses": ["normal"]}
+        ).status_code
+        == 200
+    )
+    r_leave = lan_client.post(
+        f"/api/attend/{key}/checkin", json={"member_id": m2, "statuses": ["请假"]}
+    )
+    assert r_leave.status_code == 200
+    assert r_leave.json()["entry"]["statuses"] == ["leave"]
+    assert r_leave.json()["entry"]["status_labels"] == ["请假"]
+
+    # 'leave' is exclusive — cannot co-select with late/early_leave/normal/absent
+    for bad_combo in [["leave", "late"], ["leave", "early_leave"], ["leave", "normal"], ["leave", "absent"]]:
+        assert (
+            lan_client.post(
+                f"/api/attend/{key}/checkin", json={"member_id": m3, "statuses": bad_combo}
+            ).status_code
+            == 422
+        )
+
+    # Verify summary counts leave separately from absent
+    view = lan_client.get(f"/api/attend/{key}").json()
+    summary = view["attendance_summary"]
+    assert summary["normal_count"] == 1
+    assert summary["leave_count"] == 1
+    assert summary["absent_marked_count"] == 1
+    assert summary["absent_effective_count"] == 1
+
+    # Update course annotations from /attend while in_progress
+    ann_res = lan_client.put(
+        f"/api/attend/{key}/annotations",
+        json={"annotations": "@苏平安 家里有事请假\n课堂分享气氛很好"},
+    )
+    assert ann_res.status_code == 200
+    assert "@苏平安" in ann_res.json()["annotations"]
+    assert ann_res.json()["annotations_updated_at"] is not None
+
+    # Verify persisted in plain-text course JSON
+    raw_course = json.loads(
+        (test_data_dir / "courses" / f"course_{course['id']}.json").read_text(encoding="utf-8")
+    )
+    assert "@苏平安 家里有事请假" in raw_course["annotations"]
+
+    # Verify overview includes leave_count and has_annotations
+    ov = local_client.get("/api/system/overview").json()
+    assert ov["totals"]["leave_count"] == 1
+    assert ov["totals"]["absent_marked_count"] == 1
+    assert ov["group_stats"][0]["leave_count"] == 1
+    assert ov["course_details"][0]["leave_count"] == 1
+    assert ov["course_details"][0]["has_annotations"] is True
+    m2_rank = next(m for m in ov["member_ranking"] if m["member_id"] == m2)
+    assert m2_rank["leave_count"] == 1
+    assert m2_rank["absent_count"] == 0
+
+    # End course -> /attend annotations editing blocked with 403, but admin can still edit
+    assert local_client.post(f"/api/courses/{course['id']}/end").status_code == 200
+    assert (
+        lan_client.put(
+            f"/api/attend/{key}/annotations", json={"annotations": "结束后尝试修改"}
+        ).status_code
+        == 403
+    )
+    adm_ann = local_client.put(
+        f"/api/courses/{course['id']}/annotations",
+        json={"annotations": "@苏平安 家里有事请假（管理员补充确认）"},
+    )
+    assert adm_ann.status_code == 200
+    assert "管理员补充确认" in adm_ann.json()["annotations"]
+
+
+# ---------- 10. Mobile /advice Route & Admin Advice Management ----------
+
+
+def test_lan_advice_submission_and_admin_management(
+    local_client: TestClient, lan_client: TestClient, test_data_dir: Path
+):
+    # Mobile /advice page & JS accessible from LAN
+    assert lan_client.get("/advice").status_code == 200
+    assert lan_client.get("/static/advice.js").status_code == 200
+
+    # Named submission without author_name rejected with 422
+    bad_named = lan_client.post(
+        "/api/advice",
+        json={
+            "is_anonymous": False,
+            "author_name": "",
+            "category": "功能建议",
+            "content": "没有写名字的实名建议",
+        },
+    )
+    assert bad_named.status_code == 422
+
+    # Anonymous submission from LAN succeeds
+    a1 = lan_client.post(
+        "/api/advice",
+        json={
+            "is_anonymous": True,
+            "category": "签到体验",
+            "content": "希望可以在签到页隐藏已请假人员，查找更快。",
+        },
+    )
+    assert a1.status_code == 201
+    a1_data = a1.json()
+    assert a1_data["is_anonymous"] is True
+    assert a1_data["author_name"] == ""
+    assert a1_data["status"] == "pending"
+
+    # Named submission from LAN succeeds
+    a2 = lan_client.post(
+        "/api/advice",
+        json={
+            "is_anonymous": False,
+            "author_name": "林恩典",
+            "contact": "青年团契",
+            "category": "聚会安排",
+            "content": "建议提前 10 分钟开放签到窗口。",
+        },
+    )
+    assert a2.status_code == 201
+    a2_data = a2.json()
+    assert a2_data["is_anonymous"] is False
+    assert a2_data["author_name"] == "林恩典"
+
+    # Persisted as plain-text JSON in Data/advices.json
+    assert (test_data_dir / "advices.json").exists()
+    raw_advices = (test_data_dir / "advices.json").read_text(encoding="utf-8")
+    assert "林恩典" in raw_advices
+
+    # LAN blocked from admin advice endpoints
+    assert lan_client.get("/api/admin/advices").status_code == 403
+
+    # Admin lists & filters advices
+    lst = local_client.get("/api/admin/advices").json()
+    assert lst["counts"] == {"all": 2, "pending": 2, "reviewed": 0, "adopted": 0}
+    assert len(lst["items"]) == 2
+    assert len(local_client.get("/api/admin/advices?anonymous=true").json()["items"]) == 1
+    assert len(local_client.get("/api/admin/advices?anonymous=false").json()["items"]) == 1
+
+    # Admin updates status & note
+    upd = local_client.patch(
+        f"/api/admin/advices/{a1_data['id']}",
+        json={"status": "adopted", "admin_note": "已在新版本上线该功能"},
+    )
+    assert upd.status_code == 200
+    assert upd.json()["status"] == "adopted"
+    assert upd.json()["status_label"] == "已采纳"
+    assert upd.json()["admin_note"] == "已在新版本上线该功能"
+
+    # Admin deletes advice
+    assert local_client.delete(f"/api/admin/advices/{a2_data['id']}").status_code == 204
+    lst2 = local_client.get("/api/admin/advices").json()
+    assert lst2["counts"]["all"] == 1
+    assert lst2["counts"]["adopted"] == 1

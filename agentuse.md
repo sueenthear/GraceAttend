@@ -14,14 +14,17 @@ uv run graceattend
 uv run graceattend --host 0.0.0.0 --port 8000
 ```
 
-### 访问控制规则（重要）
+### 访问控制与鉴权规则（重要）
 
-| 路径范围 | 允许来源 | 说明 |
-| --- | --- | --- |
-| `/admin`, `/api/groups/**`, `/api/courses/**`, `/api/system/**`, `/docs`, `/openapi.json` | **仅限本机** (`127.0.0.1` / `::1`) | 服务端严格校验 TCP 来源 IP（不信任 `X-Forwarded-For`），非本机访问直接返回 `403 Forbidden` |
-| `/attend`, `/api/attend/**` | **开放局域网** | 局域网设备通过课程 `checkin_key` 进行签到 |
+| 路径范围 | 允许来源 | 鉴权要求 | 说明 |
+| --- | --- | --- | --- |
+| `/admin`, `/api/groups/**`, `/api/courses/**`, `/api/system/**`, `/api/admin/**`, `/docs`, `/openapi.json` | **默认仅限本机** (`127.0.0.1` / `::1`) | `/api/groups/**`, `/api/courses/**`, `/api/system/**`, `/api/admin/**` **必须携带管理员 Token** | 服务端严格校验 TCP 来源 IP（不信任 `X-Forwarded-For`），非本机访问返回 `403 Forbidden`；未携带或错误 Token 返回 `401 Unauthorized`（`code: "ADMIN_AUTH_REQUIRED"`） |
+| `/api/auth/status`, `/api/auth/login`, `/api/auth/logout` | 跟随 `/admin` 策略（默认仅本机） | 无需预先携带 Token | 用于浏览器管理后台登录验证并下发 `HttpOnly` Cookie (`graceattend_admin_token`) |
+| `/attend`, `/api/attend/**`, `/advice`, `/api/advice` | **默认开放局域网** | 无需管理员 Token | 局域网设备通过课程 `checkin_key` 签到，或通过 `/advice` 提交匿名/实名改良建议 |
 
-> **Agent 调用基地址**：请始终使用 `http://127.0.0.1:8000`（如果自定义了端口，请替换为对应本地端口）。
+> **管理员鉴权 Token（默认 `Admin123`）**：
+> - Agent 调用管理 API 时，必须在请求头携带 **`X-Admin-Token: Admin123`** 或 **`Authorization: Bearer Admin123`**（若在「应用设置」中修改过 Token 或设置了环境变量 `GRACEATTEND_ADMIN_TOKEN`，请替换为最新值）。
+> - **Agent 调用基地址**：请始终使用 `http://127.0.0.1:8000`（如果自定义了端口，请替换为对应本地端口）。
 
 ---
 
@@ -31,13 +34,14 @@ uv run graceattend --host 0.0.0.0 --port 8000
 
 ```text
 Data/
-├── settings.json         # 应用设置（/admin 与 /attend 的本地/局域网开放策略）
+├── settings.json         # 应用设置（/admin 与 /attend 的本地/局域网开放策略、管理员鉴权 admin_token）
 ├── verses.json           # 金句库与 /attend 滚动轮播配置（默认内置 200 条，7 大分类）
+├── advices.json          # 成员通过 /advice 提交的匿名/实名改良建议记录
 ├── groups/
 │   ├── group_1.json      # 分组 #1 元信息 + 该分组全部 members
 │   └── group_2.json
 └── courses/
-    ├── course_1.json     # 课程 #1 元信息、checkin_key、时间窗口 + 全部 attendance_records
+    ├── course_1.json     # 课程 #1 元信息、checkin_key、时间窗口、annotations 批注 + 全部 attendance_records
     └── course_2.json
 ```
 
@@ -54,19 +58,21 @@ Data/
   - `in_progress`（**进行中**）：`checkin_start_time <= 当前时间 < auto_end_time`
   - `ended`（**已结束**）：`当前时间 >= auto_end_time`
 - **签到状态 (`statuses`) 与共选规则**：
-  - 支持 4 种基础状态（同时兼容中文别名）：
+  - 支持 5 种基础状态（同时兼容中文别名）：
     - `normal`（正常）— **互斥**，不能与其他状态同选
+    - `leave`（请假）— **互斥**，不能与其他状态同选（独立于缺勤，不计入缺勤数）
     - `absent`（缺勤）— **互斥**，不能与其他状态同选
     - `late`（迟到）— **可与 `early_leave` 共选**
     - `early_leave`（早退）— **可与 `late` 共选**
   - **开课自动归位缺勤**：课程未开始（`not_started`）时成员无初始签到记录；一旦课程到达 `checkin_start_time` 或被管理员手动开启（`POST /api/courses/{id}/start`），分组内所有尚未签到的成员会自动归位为 `["absent"]`（`缺勤`）并写入对应 `Data/courses/course_{id}.json`。
-  - 合法的 `statuses` 数组组合仅限以下 5 种：
+  - 合法的 `statuses` 数组组合仅限以下 6 种：
     1. `["normal"]`
     2. `["late"]`
     3. `["early_leave"]`
     4. `["late", "early_leave"]`
-    5. `["absent"]`
-  - 传入非法组合（如 `["normal", "late"]` 或 `[]`）将返回 `422 Unprocessable Entity`。
+    5. `["leave"]`
+    6. `["absent"]`
+  - 传入非法组合（如 `["normal", "late"]`、`["leave", "late"]` 或 `[]`）将返回 `422 Unprocessable Entity`。
 
 ---
 
@@ -274,9 +280,12 @@ Data/
         "late_and_early_leave_count": 1,
         "late_total_count": 3,
         "early_leave_total_count": 1,
+        "leave_count": 1,
         "absent_marked_count": 0,
-        "absent_effective_count": 4
+        "absent_effective_count": 3
       },
+      "annotations": "@张三 因家事请假一次",
+      "annotations_updated_at": "2026-12-13T16:58:00",
       "created_at": "2026-12-13T16:35:00",
       "updated_at": "2026-12-13T16:35:00"
     }
@@ -368,6 +377,16 @@ Data/
 
 - `POST /api/courses/{course_id}/regenerate-key`
 
+### 5.8 更新课程批注（请假原因与课堂琐事）
+
+- `PUT /api/courses/{course_id}/annotations`（管理员可随时编辑，不受课程是否已结束限制）
+
+```json
+{
+  "annotations": "@张三 因出差请假\n@李四 今天协助司琴"
+}
+```
+
 ---
 
 ## 6. 签到记录管理 API（管理员本机调用）
@@ -420,7 +439,36 @@ Data/
     "note": ""
   }
   ```
-- `DELETE /api/attend/{checkin_key}/checkin/{member_id}` — 课程进行中撤销某成员的签到标记。
+- `DELETE /api/attend/{checkin_key}/checkin/{member_id}` — 课程进行中撤销某成员的签到标记（归位为 `["absent"]`）。
+- `PUT /api/attend/{checkin_key}/annotations` — 课程进行中更新本节课程的批注内容（用于记录请假原因与课堂琐事，支持 `@姓名` 高亮）：
+  ```json
+  {
+    "annotations": "@张三 家里有事请假"
+  }
+  ```
+
+### 7.1 局域网公开建议箱 API (`/api/advice`)
+
+- `POST /api/advice`（遵循 `/attend` 开放策略，默认开放局域网；适配手机端 `/advice` 页面）：
+  ```json
+  {
+    "is_anonymous": true,
+    "author_name": "",
+    "contact": "",
+    "category": "功能建议",
+    "content": "希望签到界面可以筛选未签到成员"
+  }
+  ```
+  > 若 `is_anonymous` 为 `false`（实名提交），`author_name` 必填。
+
+### 7.2 管理员建议箱与鉴权 API
+
+- `GET /api/auth/status` — 检查当前请求是否已通过管理员 Token 鉴权。
+- `POST /api/auth/login` — Body `{"token": "Admin123"}`，验证通过后下发 `HttpOnly` Cookie。
+- `POST /api/auth/logout` — 清除管理登录 Cookie。
+- `GET /api/admin/advices?status=<pending|reviewed|adopted>&anonymous=<true|false>&search=<关键词>` — 管理员查询建议列表与状态计数。
+- `PATCH /api/admin/advices/{advice_id}` — 管理员更新建议处理状态（`pending` / `reviewed` / `adopted`）与管理员备注（`admin_note`）。
+- `DELETE /api/admin/advices/{advice_id}` — 管理员删除指定建议。
 
 ---
 
@@ -428,7 +476,7 @@ Data/
 
 - `GET /api/system/info`（默认仅本机）— 返回本机所有可用局域网网卡信息 `lan_interfaces`（含网卡名称、IP、完整 `/attend` 地址及推荐标记）、`lan_ips`、`attend_urls`、当前生效路由策略与服务端时间。
 - `GET /api/system/overview?group_id=<可选分组ID>&start_time=<可选起点>&end_time=<可选终点>`（默认仅本机）— 按圈定的时间统计分区（支持 `YYYY-MM-DD` 或 `YYYY-MM-DDTHH:MM:SS`）与可选分组聚合数据，返回全局指标 `totals`、按课程明细 `course_details`、按分组明细 `group_stats` 以及按成员明细 `member_ranking`（含成员在分区内的逐课签到记录 `course_records`）。
-- `GET /api/system/settings` / `PUT /api/system/settings`（默认仅本机）— 读取或实时修改 `/admin` 与 `/attend` 的开放对象（`admin_access`、`attend_access` 均支持 `"localhost"` 或 `"lan"`），写入 `Data/settings.json` 并热生效无需重启。
+- `GET /api/system/settings` / `PUT /api/system/settings`（默认仅本机，需管理员 Token）— 读取或实时修改 `/admin` 与 `/attend` 的开放对象（`admin_access`、`attend_access` 均支持 `"localhost"` 或 `"lan"`）以及管理员鉴权 Token（`admin_token`，至少 4 位），写入 `Data/settings.json` 并热生效无需重启。
 - `GET /api/system/storage`（默认仅本机）— 查看 `Data/` 目录路径、分组/课程/配置文件统计、文件大小与磁盘剩余空间。
 - `GET /api/system/storage/preview?path=groups/group_1.json`（默认仅本机）— 安全预览 `Data/` 目录下单个 JSON 文件的纯明文内容。
 - `GET /api/system/update/status?fetch=true`（默认仅本机）— 匹配当前仓库 `origin` 远程地址与分支，返回本地/远程最新提交、领先/落后提交数、工作区状态及待拉取提交日志。
@@ -446,8 +494,13 @@ Data/
 import httpx
 
 BASE = "http://127.0.0.1:8000"
+ADMIN_TOKEN = "Admin123"  # 若已修改默认 Token，请同步替换
 
-with httpx.Client(base_url=BASE, timeout=10.0) as client:
+with httpx.Client(
+    base_url=BASE,
+    headers={"X-Admin-Token": ADMIN_TOKEN},
+    timeout=10.0,
+) as client:
     # 1. 批量创建分组并一并导入成员
     g_res = client.post(
         "/api/groups/batch",

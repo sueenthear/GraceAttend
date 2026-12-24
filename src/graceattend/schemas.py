@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-AttendanceFlag = Literal["normal", "late", "early_leave", "absent"]
+AttendanceFlag = Literal["normal", "late", "early_leave", "leave", "absent"]
 CourseStatus = Literal["not_started", "in_progress", "ended"]
 
 STATUS_ALIAS_MAP: dict[str, AttendanceFlag] = {
@@ -17,6 +17,8 @@ STATUS_ALIAS_MAP: dict[str, AttendanceFlag] = {
     "迟到": "late",
     "early_leave": "early_leave",
     "早退": "early_leave",
+    "leave": "leave",
+    "请假": "leave",
     "absent": "absent",
     "缺勤": "absent",
 }
@@ -25,6 +27,7 @@ STATUS_LABEL_MAP: dict[AttendanceFlag, str] = {
     "normal": "正常",
     "late": "迟到",
     "early_leave": "早退",
+    "leave": "请假",
     "absent": "缺勤",
 }
 
@@ -38,7 +41,8 @@ STATUS_ORDER: dict[AttendanceFlag, int] = {
     "normal": 0,
     "late": 1,
     "early_leave": 2,
-    "absent": 3,
+    "leave": 3,
+    "absent": 4,
 }
 
 
@@ -66,7 +70,7 @@ def normalize_attendance_statuses(raw_statuses: list[str]) -> list[AttendanceFla
         key = item.strip()
         if key not in STATUS_ALIAS_MAP:
             raise ValueError(
-                f"无效的签到状态 '{item}'，仅支持: normal(正常), late(迟到), early_leave(早退), absent(缺勤)"
+                f"无效的签到状态 '{item}'，仅支持: normal(正常), late(迟到), early_leave(早退), leave(请假), absent(缺勤)"
             )
         flag = STATUS_ALIAS_MAP[key]
         if flag not in parsed:
@@ -75,6 +79,8 @@ def normalize_attendance_statuses(raw_statuses: list[str]) -> list[AttendanceFla
     flag_set = set(parsed)
     if "normal" in flag_set and len(flag_set) > 1:
         raise ValueError("状态 'normal'(正常) 不能与其他状态同时选择")
+    if "leave" in flag_set and len(flag_set) > 1:
+        raise ValueError("状态 'leave'(请假) 不能与其他状态同时选择")
     if "absent" in flag_set and len(flag_set) > 1:
         raise ValueError("状态 'absent'(缺勤) 不能与其他状态同时选择")
 
@@ -250,6 +256,7 @@ class AttendanceSummary(BaseModel):
     late_and_early_leave_count: int
     late_total_count: int
     early_leave_total_count: int
+    leave_count: int
     absent_marked_count: int
     absent_effective_count: int
 
@@ -406,6 +413,16 @@ class CourseManualStartRequest(BaseModel):
         return normalize_local_datetime(v) if v is not None else None
 
 
+class CourseAnnotationsUpdate(BaseModel):
+    annotations: str = Field(default="", max_length=8000, description="课程批注文本（可记录请假原因与课堂琐事）")
+
+
+class CourseAnnotationsOut(BaseModel):
+    course_id: int
+    annotations: str
+    annotations_updated_at: datetime | None
+
+
 class CourseOut(BaseModel):
     id: int
     title: str
@@ -417,6 +434,8 @@ class CourseOut(BaseModel):
     auto_end_time: datetime
     status: CourseStatus
     status_label: str
+    annotations: str = ""
+    annotations_updated_at: datetime | None = None
     attendance_summary: AttendanceSummary
     created_at: datetime
     updated_at: datetime
@@ -458,6 +477,8 @@ class AttendCourseView(BaseModel):
     status: CourseStatus
     status_label: str
     can_checkin: bool
+    annotations: str = ""
+    annotations_updated_at: datetime | None = None
     attendance_summary: AttendanceSummary
     members: list[AttendanceEntryOut]
 
@@ -485,3 +506,68 @@ class AttendCheckinResponse(BaseModel):
     server_time: datetime
     entry: AttendanceEntryOut
     attendance_summary: AttendanceSummary
+
+
+# ---------- Advice (Suggestions) Schemas ----------
+
+AdviceStatus = Literal["pending", "reviewed", "adopted"]
+
+ADVICE_STATUS_LABEL_MAP: dict[AdviceStatus, str] = {
+    "pending": "待查看",
+    "reviewed": "已阅",
+    "adopted": "已采纳",
+}
+
+
+class AdviceCreate(BaseModel):
+    is_anonymous: bool = Field(default=True, description="是否匿名提交")
+    author_name: str = Field(default="", max_length=80, description="实名提交时的姓名")
+    contact: str = Field(default="", max_length=120, description="可选：联系方式或所属团契/小组")
+    category: str = Field(default="功能建议", min_length=1, max_length=40, description="建议分类")
+    content: str = Field(..., min_length=2, max_length=2000, description="改良建议正文")
+
+    @field_validator("author_name", "contact", "category", "content")
+    @classmethod
+    def strip_fields(cls, v: str) -> str:
+        return v.strip()
+
+    @model_validator(mode="after")
+    def validate_advice(self) -> AdviceCreate:
+        if len(self.content) < 2:
+            raise ValueError("建议内容请至少填写 2 个字")
+        if self.is_anonymous:
+            self.author_name = ""
+            self.contact = ""
+        elif not self.author_name:
+            raise ValueError("实名提交请填写您的姓名")
+        return self
+
+
+class AdviceAdminUpdate(BaseModel):
+    status: AdviceStatus | None = None
+    admin_note: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("admin_note")
+    @classmethod
+    def strip_note(cls, v: str | None) -> str | None:
+        return v.strip() if v is not None else None
+
+
+class AdviceOut(BaseModel):
+    id: int
+    is_anonymous: bool
+    author_name: str
+    contact: str
+    category: str
+    content: str
+    status: AdviceStatus
+    status_label: str
+    admin_note: str
+    client_ip: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class AdviceListResponse(BaseModel):
+    counts: dict[str, int]
+    items: list[AdviceOut]

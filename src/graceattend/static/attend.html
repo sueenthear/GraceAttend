@@ -6,18 +6,98 @@
   <title>GraceAttend · 教会聚会签到</title>
   <link rel="stylesheet" href="/static/common.css" />
   <style>
+    /* ==================== Living Day/Night Calvary Hill & Cross Backdrop ==================== */
+    body {
+      position: relative;
+      background-color: #162344;
+      background-image: none;
+    }
+
+    .sanctuary-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .sanctuary-backdrop svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .topbar {
+      background: rgba(255, 254, 251, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .topbar,
+    .attend-container {
+      position: relative;
+      z-index: 2;
+    }
+
+    .card,
+    .gate-card {
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .sky-phase-chip {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      z-index: 20;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      background: rgba(20, 27, 45, 0.48);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #f8fafc;
+      font-size: 11.8px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      font-family: inherit;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+      transition: background 0.2s ease, transform 0.16s ease;
+    }
+
+    .sky-phase-chip:hover {
+      background: rgba(20, 27, 45, 0.68);
+      transform: translateY(-1px);
+    }
+
+    @media (max-width: 640px) {
+      .sky-phase-chip {
+        left: 12px;
+        bottom: 14px;
+        padding: 5px 10px;
+        font-size: 11px;
+      }
+    }
+
+    /* ==================== Key Gate ==================== */
     .key-gate {
-      max-width: 460px;
-      margin: 56px auto 0;
+      max-width: 480px;
+      margin: 44px auto 0;
       position: relative;
     }
 
     .gate-card {
-      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-xl);
       box-shadow: var(--shadow-lg);
-      padding: 36px 32px 32px;
+      padding: 34px 30px 28px;
       position: relative;
       overflow: hidden;
     }
@@ -33,14 +113,14 @@
     }
 
     .gate-emblem {
-      width: 60px;
-      height: 60px;
+      width: 58px;
+      height: 58px;
       border-radius: 16px;
       background: linear-gradient(145deg, #172038 0%, #2b3c6b 100%);
       color: #f6e7c5;
       display: grid;
       place-items: center;
-      margin: 0 auto 16px;
+      margin: 0 auto 14px;
       border: 1px solid rgba(212, 175, 102, 0.42);
       box-shadow: 0 12px 28px -6px rgba(23, 32, 56, 0.32), inset 0 1px 0 rgba(255, 244, 214, 0.28);
     }
@@ -60,7 +140,7 @@
     }
 
     .gate-footer {
-      margin-top: 20px;
+      margin-top: 18px;
       padding-top: 14px;
       border-top: 1px solid var(--border);
       text-align: center;
@@ -72,39 +152,55 @@
       gap: 6px;
     }
 
-    .hero-title-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 6px;
+    .gate-title {
+      text-align: center;
+      margin: 0 0 6px 0;
+      font-size: 22px;
+      font-weight: 750;
+      letter-spacing: -0.025em;
     }
 
-    .hero-dove-badge {
-      width: 32px;
-      height: 32px;
-      border-radius: 9px;
-      background: var(--gold-soft);
-      border: 1px solid var(--gold-border);
-      color: var(--gold-deep);
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
+    .gate-desc {
+      text-align: center;
+      margin: 0 0 22px 0;
+      color: var(--ink-muted);
+      font-size: 13.5px;
     }
 
-    /* Scrolling Verse Banner on /attend */
+    .key-input {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      text-align: center;
+      padding: 15px 16px;
+      border-radius: var(--radius-md);
+      background: rgba(250, 249, 246, 0.9);
+    }
+
+    .key-input:focus { background: #fff; }
+
+    /* ==================== Optimized Verse Banner ==================== */
     .verse-banner {
-      background: linear-gradient(135deg, #fdfaf2 0%, #f8f6ef 60%, #f4f6fb 100%);
+      background: linear-gradient(135deg, rgba(253, 250, 242, 0.93) 0%, rgba(248, 245, 236, 0.92) 60%, rgba(244, 246, 251, 0.92) 100%);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       border: 1px solid var(--gold-border);
       border-radius: var(--radius-lg);
       padding: 13px 18px;
-      margin-bottom: 18px;
+      margin: 16px auto 18px;
       box-shadow: var(--shadow-xs);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 14px;
       flex-wrap: wrap;
+    }
+
+    .verse-banner.gate-placed {
+      max-width: 600px;
+      margin-top: 22px;
     }
 
     .verse-banner-left {
@@ -172,7 +268,7 @@
       height: 28px;
       border-radius: 7px;
       border: 1px solid var(--gold-border);
-      background: rgba(255, 255, 255, 0.78);
+      background: rgba(255, 255, 255, 0.85);
       color: var(--gold-deep);
       display: grid;
       place-items: center;
@@ -186,44 +282,22 @@
       border-color: var(--gold);
     }
 
-    .gate-title {
-      text-align: center;
-      margin: 0 0 6px 0;
-      font-size: 22px;
-      font-weight: 750;
-      letter-spacing: -0.025em;
+    /* ==================== Workspace & Hero ==================== */
+    .attend-container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 22px 20px 180px;
     }
 
-    .gate-desc {
-      text-align: center;
-      margin: 0 0 24px 0;
-      color: var(--ink-muted);
-      font-size: 13.5px;
-    }
-
-    .key-input {
-      font-family: var(--font-mono);
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      text-align: center;
-      padding: 15px 16px;
-      border-radius: var(--radius-md);
-      background: var(--surface-subtle);
-    }
-
-    .key-input:focus {
-      background: var(--surface);
+    @media (max-width: 640px) {
+      .attend-container { padding: 14px 14px 150px; }
     }
 
     .course-hero {
-      padding: 22px 24px;
+      padding: 20px 22px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
-      position: relative;
-      overflow: hidden;
+      gap: 15px;
     }
 
     .course-hero-top {
@@ -234,9 +308,29 @@
       flex-wrap: wrap;
     }
 
+    .hero-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .hero-dove-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--gold-soft);
+      border: 1px solid var(--gold-border);
+      color: var(--gold-deep);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
     .course-hero-title {
-      margin: 0 0 6px 0;
-      font-size: 22px;
+      margin: 0;
+      font-size: 21px;
       font-weight: 750;
       letter-spacing: -0.025em;
       color: var(--ink);
@@ -247,84 +341,47 @@
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
       gap: 12px;
-      background: var(--surface-subtle);
+      background: rgba(250, 249, 246, 0.85);
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
-      padding: 12px 16px;
+      padding: 11px 15px;
     }
 
     @media (max-width: 560px) {
-      .window-strip {
-        grid-template-columns: 1fr;
-      }
+      .window-strip { grid-template-columns: 1fr; }
       .window-arrow { display: none; }
     }
 
-    .window-label {
-      font-size: 11.5px;
-      font-weight: 600;
-      color: var(--ink-muted);
-    }
+    .window-label { font-size: 11.5px; font-weight: 600; color: var(--ink-muted); }
+    .window-val { font-family: var(--font-mono); font-size: 13.2px; font-weight: 650; color: var(--ink); margin-top: 2px; }
 
-    .window-val {
-      font-family: var(--font-mono);
-      font-size: 13.5px;
-      font-weight: 650;
-      color: var(--ink);
-      margin-top: 2px;
-    }
-
-    .attend-container {
-      max-width: 1080px;
-      margin: 0 auto;
-      padding: 24px 20px 48px;
-    }
-
-    @media (max-width: 640px) {
-      .attend-container { padding: 16px; }
-    }
-
-    /* Real-time Pie Chart + Analytics Panel */
+    /* ==================== Pie Chart & Analytics ==================== */
     .analytics-panel {
       display: grid;
       grid-template-columns: auto 1fr;
       align-items: center;
-      gap: 24px;
-      padding: 16px 18px;
-      background: var(--surface-subtle);
+      gap: 22px;
+      padding: 15px 18px;
+      background: rgba(250, 249, 246, 0.85);
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
     }
 
     @media (max-width: 720px) {
-      .analytics-panel {
-        grid-template-columns: 1fr;
-        justify-items: center;
-      }
+      .analytics-panel { grid-template-columns: 1fr; justify-items: center; }
     }
 
     .pie-wrap {
       position: relative;
-      width: 152px;
-      height: 152px;
+      width: 150px;
+      height: 150px;
       flex-shrink: 0;
       display: grid;
       place-items: center;
     }
 
-    .pie-svg {
-      width: 152px;
-      height: 152px;
-      transform: rotate(-90deg);
-      overflow: visible;
-    }
-
-    .pie-track {
-      fill: none;
-      stroke: #e2e8f0;
-      stroke-width: 22;
-    }
-
+    .pie-svg { width: 150px; height: 150px; transform: rotate(-90deg); overflow: visible; }
+    .pie-track { fill: none; stroke: #e2e8f0; stroke-width: 22; }
     .pie-slice {
       fill: none;
       stroke-width: 22;
@@ -343,78 +400,93 @@
       pointer-events: none;
     }
 
-    .pie-rate {
-      font-size: 24px;
-      font-weight: 750;
-      letter-spacing: -0.03em;
-      font-variant-numeric: tabular-nums;
-      color: var(--ink);
-      line-height: 1.1;
-    }
+    .pie-rate { font-size: 24px; font-weight: 750; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.1; }
+    .pie-sub { font-size: 11px; font-weight: 600; color: var(--ink-muted); margin-top: 3px; font-variant-numeric: tabular-nums; }
 
-    .pie-sub {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--ink-muted);
-      margin-top: 3px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .pie-legend-area {
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .pie-legend {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-      gap: 8px;
-    }
+    .pie-legend-area { width: 100%; display: flex; flex-direction: column; gap: 11px; }
+    .pie-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 8px; }
 
     .legend-item {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 8px 11px;
+      padding: 7.5px 11px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
     }
 
-    .legend-left {
+    .legend-left { display: flex; align-items: center; gap: 7px; font-size: 12.3px; font-weight: 550; color: var(--ink-secondary); }
+    .legend-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .legend-val { font-family: var(--font-mono); font-size: 12.6px; font-weight: 700; color: var(--ink); }
+    .legend-pct { font-size: 11px; font-weight: 500; color: var(--ink-faint); margin-left: 4px; }
+
+    /* ==================== Filter Bar & Hide Checkboxes ==================== */
+    .search-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(250, 249, 246, 0.85);
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    }
+
+    .search-bar-row {
       display: flex;
       align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hide-checks-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .hide-checks-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .check-pill {
+      display: inline-flex;
+      align-items: center;
       gap: 7px;
-      font-size: 12.4px;
-      font-weight: 550;
+      padding: 5px 11px;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid var(--border-strong);
+      font-size: 12.5px;
+      font-weight: 600;
       color: var(--ink-secondary);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.14s ease;
     }
 
-    .legend-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      flex-shrink: 0;
-    }
-
-    .legend-val {
-      font-family: var(--font-mono);
-      font-size: 12.8px;
-      font-weight: 700;
+    .check-pill:hover {
+      border-color: var(--gold);
       color: var(--ink);
     }
 
-    .legend-pct {
-      font-size: 11px;
-      font-weight: 500;
-      color: var(--ink-faint);
-      margin-left: 4px;
+    .check-pill input[type="checkbox"] {
+      accent-color: var(--primary);
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      cursor: pointer;
     }
 
-    /* Layout Switcher (Single / Double Column) */
     .layout-toggle {
       display: inline-flex;
       align-items: center;
@@ -441,34 +513,54 @@
       transition: all 0.14s ease;
     }
 
-    .layout-btn:hover:not(.active) {
-      color: var(--ink);
-    }
-
     .layout-btn.active {
       background: var(--surface);
       color: var(--ink);
       box-shadow: var(--shadow-xs);
     }
 
-    .member-list {
-      display: flex;
-      flex-direction: column;
-    }
+    /* ==================== Member Roster ==================== */
+    .member-list { display: flex; flex-direction: column; }
 
-    /* Two-column Grid Mode */
     .member-list.member-grid-two {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
       padding: 16px;
-      background: var(--surface-subtle);
+      background: rgba(250, 249, 246, 0.72);
       border-radius: 0 0 var(--radius-lg) var(--radius-lg);
     }
 
-    @media (max-width: 780px) {
-      .member-list.member-grid-two {
+    @media (max-width: 820px) {
+      .member-list.member-grid-two { grid-template-columns: 1fr; }
+    }
+
+    .member-row {
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 16px;
+      transition: background 0.14s ease;
+    }
+
+    .member-row:last-child { border-bottom: none; }
+    .member-row:hover { background: rgba(250, 249, 246, 0.85); }
+
+    @media (max-width: 760px) {
+      .member-row {
         grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      .member-row .status-selector {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        width: 100%;
+      }
+      .member-row .status-pill {
+        min-width: 0;
+        padding: 5.5px 4px;
       }
     }
 
@@ -476,100 +568,113 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
-      padding: 14px 16px;
+      padding: 13px 15px;
+      display: flex;
       flex-direction: column;
       align-items: stretch;
-      gap: 12px;
+      gap: 11px;
       box-shadow: var(--shadow-xs);
-      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
-    }
-
-    .member-list.member-grid-two .member-row:hover {
-      transform: translateY(-1px);
-      box-shadow: var(--shadow-sm);
-      border-color: var(--border-strong);
-      background: var(--surface);
     }
 
     .member-list.member-grid-two .status-selector {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       width: 100%;
-      justify-content: space-between;
     }
-
     .member-list.member-grid-two .status-pill {
-      flex: 1;
-      justify-content: center;
-    }
-
-    .member-row {
-      padding: 14px 20px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-      transition: background 0.14s ease;
-    }
-
-    .member-row:last-child { border-bottom: none; }
-
-    .member-row:hover {
-      background: rgba(248, 250, 252, 0.9);
+      min-width: 0;
+      padding: 5.5px 4px;
     }
 
     .member-left {
       display: flex;
       align-items: center;
-      gap: 12px;
-      min-width: 210px;
+      gap: 11px;
+      min-width: 0;
     }
 
     .member-info {
       display: flex;
       flex-direction: column;
       gap: 3px;
+      flex: 1;
+      min-width: 0;
     }
 
     .member-name-line {
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 7px;
+      flex-wrap: nowrap;
+      min-height: 24px;
+      min-width: 0;
     }
 
     .member-name {
       font-size: 15px;
       font-weight: 650;
       color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .member-code-tag {
+      font-size: 12px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .member-badges-slot {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
     }
 
     .member-sub {
       font-size: 12px;
       color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .search-bar-wrap {
-      display: flex;
+    .member-annotate-btn {
+      display: inline-flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      padding: 14px 20px;
-      border-bottom: 1px solid var(--border);
-      background: var(--surface-subtle);
-      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      gap: 3px;
+      padding: 2px 7.5px;
+      border-radius: 6px;
+      border: 1px solid var(--gold-border);
+      background: var(--gold-soft);
+      color: var(--gold-deep);
+      font-size: 11px;
+      font-weight: 650;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.14s ease;
+    }
+
+    .member-annotate-btn:hover {
+      background: #faeec9;
+      border-color: var(--gold);
+      color: var(--ink);
     }
 
     .hint-strip {
-      padding: 9px 20px;
+      padding: 9px 18px;
       border-bottom: 1px solid var(--border);
       font-size: 12.2px;
       color: var(--ink-muted);
       display: flex;
       align-items: center;
       gap: 7px;
-      background: #fcfdff;
+      background: rgba(255, 255, 255, 0.72);
     }
 
     .error-inline {
@@ -583,9 +688,228 @@
       text-align: center;
       font-weight: 500;
     }
+
+    /* ==================== Right Floating Annotation FAB & Slide Drawer ==================== */
+    .annotation-fab {
+      position: fixed;
+      right: 18px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 45;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 12px 10px;
+      border-radius: 14px;
+      border: 1px solid var(--gold-border);
+      background: linear-gradient(180deg, #172038 0%, #24335a 100%);
+      color: #f6e7c5;
+      box-shadow: 0 12px 28px rgba(23, 32, 56, 0.28);
+      cursor: pointer;
+      font-family: inherit;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .annotation-fab:hover {
+      transform: translateY(-50%) translateX(-2px);
+      box-shadow: 0 16px 34px rgba(23, 32, 56, 0.34);
+    }
+
+    .annotation-fab-text {
+      writing-mode: vertical-rl;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+    }
+
+    .annotation-fab-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f59e0b;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28);
+    }
+
+    @media (max-width: 640px) {
+      .annotation-fab {
+        top: auto;
+        bottom: 18px;
+        right: 14px;
+        transform: none;
+        flex-direction: row;
+        padding: 10px 14px;
+        border-radius: 999px;
+      }
+      .annotation-fab:hover { transform: translateY(-2px); }
+      .annotation-fab-text { writing-mode: horizontal-tb; letter-spacing: 0.02em; }
+    }
+
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 27, 45, 0.35);
+      backdrop-filter: blur(4px);
+      z-index: 80;
+    }
+
+    .annotation-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 440px;
+      max-width: 94vw;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      box-shadow: var(--shadow-lg);
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      animation: drawerSlideIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes drawerSlideIn {
+      from { transform: translateX(100%); }
+      to { transform: translateX(0); }
+    }
+
+    .drawer-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-subtle);
+    }
+
+    .drawer-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .drawer-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
   </style>
 </head>
 <body>
+  <!-- ==================== LIVING DAY/NIGHT CALVARY HILL + CROSS BACKDROP ==================== -->
+  <div class="sanctuary-backdrop" aria-hidden="true">
+    <svg id="skySceneSvg" viewBox="0 0 1440 900" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop id="skyStopTop" offset="0%" stop-color="#4e6ca8" />
+          <stop id="skyStopMid" offset="54%" stop-color="#f3c59f" />
+          <stop id="skyStopLow" offset="100%" stop-color="#fde4b4" />
+        </linearGradient>
+
+        <radialGradient id="sunGlowGrad" cx="50%" cy="50%" r="50%">
+          <stop id="sunGlowCore" offset="0%" stop-color="#fff8d6" stop-opacity="0.95" />
+          <stop id="sunGlowMid" offset="28%" stop-color="#ffd07b" stop-opacity="0.48" />
+          <stop id="sunGlowEdge" offset="65%" stop-color="#f59e0b" stop-opacity="0.14" />
+          <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+        </radialGradient>
+
+        <radialGradient id="moonGlowGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#f8fafc" stop-opacity="0.72" />
+          <stop offset="35%" stop-color="#bfdbfe" stop-opacity="0.28" />
+          <stop offset="100%" stop-color="#60a5fa" stop-opacity="0" />
+        </radialGradient>
+
+        <radialGradient id="horizonGlowGrad" cx="50%" cy="100%" r="70%">
+          <stop id="horizonGlowColor" offset="0%" stop-color="#fbbf24" stop-opacity="0.32" />
+          <stop offset="100%" stop-color="#fbbf24" stop-opacity="0" />
+        </radialGradient>
+
+        <radialGradient id="crossHaloGrad" cx="50%" cy="50%" r="50%">
+          <stop id="crossHaloStop" offset="0%" stop-color="#fde68a" stop-opacity="0.38" />
+          <stop offset="100%" stop-color="#fde68a" stop-opacity="0" />
+        </radialGradient>
+
+        <filter id="shadowBlur" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur id="shadowBlurNode" stdDeviation="2.6" />
+        </filter>
+
+        <clipPath id="hillNearClip">
+          <path id="hillNearClipPath" d="" />
+        </clipPath>
+
+        <mask id="moonCrescentMask" maskUnits="userSpaceOnUse" x="-30" y="-30" width="60" height="60">
+          <rect x="-30" y="-30" width="60" height="60" fill="#ffffff" />
+          <circle cx="9" cy="-6" r="19" fill="#000000" opacity="0.82" />
+        </mask>
+      </defs>
+
+      <!-- 1. Sky Dome -->
+      <rect id="skyBgRect" x="0" y="0" width="1440" height="900" fill="url(#skyGrad)" />
+
+      <!-- 2. Horizon Atmospheric Bloom -->
+      <ellipse id="horizonGlow" cx="720" cy="700" rx="640" ry="260" fill="url(#horizonGlowGrad)" />
+
+      <!-- 3. Twinkling Starfield (populated procedurally in attend.js) -->
+      <g id="starFieldGroup" opacity="0"></g>
+
+      <!-- 4. Sun Group (glow + core disc) -->
+      <g id="sunGroup">
+        <circle id="sunHalo" cx="220" cy="480" r="145" fill="url(#sunGlowGrad)" />
+        <circle id="sunDisc" cx="220" cy="480" r="28" fill="#fff6cc" />
+      </g>
+
+      <!-- 5. Moon Group (glow + luminous crescent) -->
+      <g id="moonGroup" opacity="0">
+        <circle id="moonHalo" cx="220" cy="480" r="96" fill="url(#moonGlowGrad)" />
+        <g id="moonBody" transform="translate(220, 480)">
+          <circle cx="0" cy="0" r="21" fill="#e2e8f0" opacity="0.24" />
+          <circle cx="0" cy="0" r="21" fill="#fefce8" mask="url(#moonCrescentMask)" />
+        </g>
+      </g>
+
+      <!-- 6. Gentle Drifting Clouds -->
+      <g id="cloudsGroup" opacity="0.55"></g>
+
+      <!-- 7. Subtle Distant Doves -->
+      <g id="dovesGroup" stroke="#1e293b" stroke-opacity="0.32" stroke-width="1.7" fill="none" stroke-linecap="round"></g>
+
+      <!-- 8. Far Mountain Ridge -->
+      <path id="hillFarPath" d="" fill="#3b4d7a" opacity="0.45" />
+
+      <!-- 9. Cross Backlight Halo (sits right behind the Cross) -->
+      <circle id="crossHalo" cx="1220" cy="560" r="130" fill="url(#crossHaloGrad)" opacity="0.4" />
+
+      <!-- 10. Foreground Calvary Hill -->
+      <path id="hillNearPath" d="" fill="#1f2c4a" />
+
+      <!-- 11. Physically Projected Cross Shadow on the Calvary Hillside -->
+      <g clip-path="url(#hillNearClip)">
+        <polygon id="crossShadowPoly" points="" fill="#090e1c" opacity="0.34" filter="url(#shadowBlur)" />
+      </g>
+
+      <!-- 12. Complete Calvary Cross Silhouette (with subtle rim highlight) -->
+      <g id="crossGroup">
+        <path id="crossRimPath" d="" fill="#fde68a" opacity="0.35" />
+        <path id="crossSilhouettePath" d="" fill="#131b2e" />
+      </g>
+    </svg>
+  </div>
+
+  <!-- Subtle Day/Night Phase Chip (click to pause/resume cycle) -->
+  <button class="sky-phase-chip" id="skyPhaseChip" type="button" title="昼夜轮转周期约 2 分钟，点击可暂停或恢复动效">
+    <span id="skyPhaseIcon" aria-hidden="true">☀</span>
+    <span id="skyPhaseLabel">晨曦</span>
+  </button>
+
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
@@ -601,53 +925,24 @@
         </div>
       </div>
 
-      <div id="headerCourseActions" class="hidden" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span class="key-chip" id="headerKeyBadge"></span>
-        <button class="btn btn-sm" id="refreshCourseBtn" type="button">
-          <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
-          刷新
-        </button>
-        <button class="btn btn-sm" id="switchCourseBtn" type="button">切换课程</button>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <a class="btn btn-sm" href="/advice" title="匿名或实名提出改良建议">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+          提建议
+        </a>
+        <div id="headerCourseActions" class="hidden" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span class="key-chip" id="headerKeyBadge"></span>
+          <button class="btn btn-sm" id="refreshCourseBtn" type="button">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+            刷新
+          </button>
+          <button class="btn btn-sm" id="switchCourseBtn" type="button">切换课程</button>
+        </div>
       </div>
     </div>
   </header>
 
   <main class="attend-container">
-    <!-- ==================== SCROLLING VERSE BANNER ==================== -->
-    <section id="verseBanner" class="verse-banner hidden" aria-live="polite">
-      <div class="verse-banner-left">
-        <div class="verse-icon-box" aria-hidden="true">
-          <svg class="icon" style="width:17px; height:17px;" viewBox="0 0 24 24">
-            <path d="M16 7h.01"></path>
-            <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"></path>
-            <path d="m20 7 2 .5-2 .5"></path>
-            <path d="M10 18v3"></path>
-            <path d="M14 17.75V21"></path>
-            <path d="M7 18a6 6 0 0 0 3.84-10.61"></path>
-          </svg>
-        </div>
-        <div class="verse-body" id="verseBody">
-          <div class="verse-text" id="verseText"></div>
-          <div class="verse-meta-line">
-            <span class="grace-motto-pill" style="padding:1.5px 8px; font-size:11px;" id="verseCategory"></span>
-            <span class="verse-ref" id="verseRef"></span>
-          </div>
-        </div>
-      </div>
-
-      <div class="verse-controls">
-        <button class="verse-ctrl-btn" id="versePrevBtn" type="button" title="上一句">
-          <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
-        </button>
-        <button class="verse-ctrl-btn" id="versePauseBtn" type="button" title="暂停/继续轮播">
-          <svg class="icon icon-sm" id="versePauseIcon" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
-        </button>
-        <button class="verse-ctrl-btn" id="verseNextBtn" type="button" title="下一句">
-          <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
-        </button>
-      </div>
-    </section>
-
     <!-- ==================== STEP 1: KEY ENTRY ==================== -->
     <section id="keyGateSection" class="key-gate">
       <div class="gate-card">
@@ -695,9 +990,12 @@
       </div>
     </section>
 
+    <!-- Slot for Verse Banner when on Key Gate -->
+    <div id="verseSlotGate"></div>
+
     <!-- ==================== STEP 2: COURSE CHECK-IN WORKSPACE ==================== -->
     <section id="attendWorkspace" class="hidden">
-      <div class="card" style="margin-bottom:18px;">
+      <div class="card" style="margin-bottom:16px;">
         <div class="course-hero">
           <div class="course-hero-top">
             <div>
@@ -712,7 +1010,7 @@
                     <path d="M7 18a6 6 0 0 0 3.84-10.61"></path>
                   </svg>
                 </span>
-                <h1 class="course-hero-title" id="courseTitle" style="margin:0;"></h1>
+                <h1 class="course-hero-title" id="courseTitle"></h1>
               </div>
               <div style="font-size:13px; color:var(--ink-muted); display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <span class="badge badge-unmarked" id="courseGroupName"></span>
@@ -746,50 +1044,161 @@
         </div>
       </div>
 
+      <!-- Optimized Verse Position: harmoniously placed between Course Hero & Member Roster -->
+      <div id="verseSlotWorkspace"></div>
+
       <div class="card">
         <div class="search-bar-wrap">
-          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; flex:1; min-width:240px;">
-            <div class="search-wrap" style="max-width:260px; width:100%;">
-              <svg class="icon search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-              <input
-                class="input"
-                id="memberSearchInput"
-                placeholder="搜索姓名或编号快速定位..."
-                style="background:#fff;"
-              />
+          <div class="search-bar-row">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; flex:1; min-width:240px;">
+              <div class="search-wrap" style="max-width:240px; width:100%;">
+                <svg class="icon search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <input
+                  class="input"
+                  id="memberSearchInput"
+                  placeholder="搜索姓名或编号..."
+                  style="background:#fff;"
+                />
+              </div>
+              <div class="filter-pills" id="memberFilterPills">
+                <button class="filter-pill active" data-filter="all" type="button">全部</button>
+                <button class="filter-pill" data-filter="normal" type="button">正常</button>
+                <button class="filter-pill" data-filter="late" type="button">迟到</button>
+                <button class="filter-pill" data-filter="early_leave" type="button">早退</button>
+                <button class="filter-pill" data-filter="leave" type="button">请假</button>
+                <button class="filter-pill" data-filter="absent" type="button">缺勤</button>
+              </div>
             </div>
-            <div class="filter-pills" id="memberFilterPills">
-              <button class="filter-pill active" data-filter="all" type="button">全部</button>
-              <button class="filter-pill" data-filter="normal" type="button">正常</button>
-              <button class="filter-pill" data-filter="late" type="button">迟到</button>
-              <button class="filter-pill" data-filter="early_leave" type="button">早退</button>
-              <button class="filter-pill" data-filter="absent" type="button">缺勤</button>
-              <button class="filter-pill" data-filter="unmarked" type="button">未签</button>
+
+            <div class="layout-toggle" id="attendLayoutToggle" role="group" aria-label="签到名单排布切换">
+              <button class="layout-btn active" data-attend-layout="single" type="button" title="单列列表排布">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                单列
+              </button>
+              <button class="layout-btn" data-attend-layout="double" type="button" title="双列网格排布">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>
+                双列
+              </button>
             </div>
           </div>
 
-          <div class="layout-toggle" id="attendLayoutToggle" role="group" aria-label="签到名单排布切换">
-            <button class="layout-btn active" data-attend-layout="single" type="button" title="单列列表排布">
-              <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
-              单列
-            </button>
-            <button class="layout-btn" data-attend-layout="double" type="button" title="双列网格排布">
-              <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>
-              双列
-            </button>
+          <!-- Multi-checkbox Hide Filter Bar -->
+          <div class="hide-checks-bar">
+            <div class="hide-checks-group">
+              <label class="check-pill">
+                <input type="checkbox" id="hideCheckedInCheckbox" />
+                <span>隐藏已签到</span>
+              </label>
+              <label class="check-pill">
+                <input type="checkbox" id="hideOnLeaveCheckbox" />
+                <span>隐藏已请假</span>
+              </label>
+            </div>
+            <span class="mono" id="visibleMemberCountText" style="font-size:12px; color:var(--ink-muted);">显示 0 / 0 人</span>
           </div>
         </div>
 
         <div class="hint-strip">
           <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-          课程开始后所有成员默认归位为「缺勤」；点击对应状态完成签到，「迟到」与「早退」可同时选中，再次点击已选状态将归位缺勤。
+          开课默认归位「缺勤」；支持「正常 / 迟到 / 早退 / 请假 / 缺勤」（迟到与早退可共选），点击成员旁的「+批注」可快速记录请假原因或课堂琐事。
         </div>
 
         <div id="memberList" class="member-list"></div>
         <div id="memberListEmpty" class="empty-state hidden">没有匹配的成员</div>
       </div>
     </section>
+
+    <!-- Single Reusable Verse Banner Element (mounted dynamically into gate or workspace slot) -->
+    <section id="verseBanner" class="verse-banner hidden" aria-live="polite">
+      <div class="verse-banner-left">
+        <div class="verse-icon-box" aria-hidden="true">
+          <svg class="icon" style="width:17px; height:17px;" viewBox="0 0 24 24">
+            <path d="M16 7h.01"></path>
+            <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"></path>
+            <path d="m20 7 2 .5-2 .5"></path>
+            <path d="M10 18v3"></path>
+            <path d="M14 17.75V21"></path>
+            <path d="M7 18a6 6 0 0 0 3.84-10.61"></path>
+          </svg>
+        </div>
+        <div class="verse-body" id="verseBody">
+          <div class="verse-text" id="verseText"></div>
+          <div class="verse-meta-line">
+            <span class="grace-motto-pill" style="padding:1.5px 8px; font-size:11px;" id="verseCategory"></span>
+            <span class="verse-ref" id="verseRef"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="verse-controls">
+        <button class="verse-ctrl-btn" id="versePrevBtn" type="button" title="上一句">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <button class="verse-ctrl-btn" id="versePauseBtn" type="button" title="暂停/继续轮播">
+          <svg class="icon icon-sm" id="versePauseIcon" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+        </button>
+        <button class="verse-ctrl-btn" id="verseNextBtn" type="button" title="下一句">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+      </div>
+    </section>
   </main>
+
+  <!-- ==================== RIGHT FLOATING ANNOTATION BUTTON ==================== -->
+  <button class="annotation-fab hidden" id="annotationFab" type="button" title="打开本节课程批注栏">
+    <svg class="icon" style="width:18px; height:18px;" viewBox="0 0 24 24">
+      <path d="M12 20h9"></path>
+      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+    </svg>
+    <span class="annotation-fab-text">课程批注</span>
+    <span class="annotation-fab-dot hidden" id="annotationFabDot"></span>
+  </button>
+
+  <!-- ==================== RIGHT SLIDE-OVER ANNOTATION DRAWER ==================== -->
+  <div class="drawer-backdrop hidden" id="annotationBackdrop"></div>
+  <aside class="annotation-drawer hidden" id="annotationDrawer" aria-label="课程批注栏">
+    <div class="drawer-header">
+      <div>
+        <h3 class="card-title" style="display:flex; align-items:center; gap:7px;">
+          <svg class="icon" style="color:var(--gold);" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+          课程批注栏
+        </h3>
+        <div class="form-hint" id="annotationMetaHint" style="margin-top:2px;">记录学生请假原因与课堂琐事，随本节课程同步保存</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="closeAnnotationDrawerBtn" type="button">关闭</button>
+    </div>
+
+    <div class="drawer-body">
+      <div>
+        <div class="form-label" style="display:flex; align-items:center; justify-content:space-between;">
+          <span>高亮预览（自动高亮本组成员姓名）</span>
+          <span class="mono" style="font-size:11px; color:var(--ink-faint);" id="annotationUpdatedTime"></span>
+        </div>
+        <div class="annotation-preview-box" id="annotationPreviewBox">
+          <span style="color:var(--ink-faint);">暂无批注，点击名单中的「+批注」或下方直接输入...</span>
+        </div>
+      </div>
+
+      <div style="flex:1; display:flex; flex-direction:column;">
+        <label class="form-label" for="annotationTextarea">编辑批注（支持 @姓名 高亮，Ctrl+Enter 快捷保存）</label>
+        <textarea
+          class="textarea"
+          id="annotationTextarea"
+          style="min-height:180px; flex:1;"
+          maxlength="8000"
+          placeholder="例如：&#10;@林恩典 家中有事请假；&#10;@陈喜乐 路上堵车迟到 10 分钟；&#10;今天分享氛围很好，下次提前准备投影。"
+        ></textarea>
+      </div>
+    </div>
+
+    <div class="drawer-footer">
+      <span class="form-hint" id="annotationSaveHint" style="margin:0;">保存后管理员后台可同步查看</span>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-sm" id="closeAnnotationCancelBtn" type="button">收起</button>
+        <button class="btn btn-primary btn-sm" id="saveAnnotationBtn" type="button">保存批注</button>
+      </div>
+    </div>
+  </aside>
 
   <div class="toast-container" id="toastContainer"></div>
   <script src="/static/attend.js"></script>

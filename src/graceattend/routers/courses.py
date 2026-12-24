@@ -10,6 +10,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from graceattend.schemas import (
     AttendanceBatchUpdateRequest,
     AttendanceSetRequest,
+    CourseAnnotationsOut,
+    CourseAnnotationsUpdate,
     CourseAttendanceDetailOut,
     CourseBatchCreate,
     CourseBatchCreateResult,
@@ -116,6 +118,8 @@ def create_course(
             "checkin_start_time": format_iso(payload.checkin_start_time),
             "auto_end_time": format_iso(payload.auto_end_time),
             "defaults_initialized": False,
+            "annotations": "",
+            "annotations_updated_at": None,
             "created_at": now_str,
             "updated_at": now_str,
             "attendance_records": {},
@@ -163,6 +167,8 @@ def batch_create_courses(
                 "checkin_start_time": format_iso(item.checkin_start_time),
                 "auto_end_time": format_iso(item.auto_end_time),
                 "defaults_initialized": False,
+                "annotations": "",
+                "annotations_updated_at": None,
                 "created_at": now_str,
                 "updated_at": now_str,
                 "attendance_records": {},
@@ -284,6 +290,28 @@ def regenerate_course_key(course_id: int, store: JsonFileStore = Depends(get_sto
         course["updated_at"] = format_iso(current)
         store.save_course(course)
         return build_course_out(store, course, current)
+
+
+@router.put("/{course_id}/annotations", response_model=CourseAnnotationsOut)
+def admin_update_course_annotations(
+    course_id: int,
+    payload: CourseAnnotationsUpdate,
+    store: JsonFileStore = Depends(get_store),
+) -> CourseAnnotationsOut:
+    """Admin updates per-course annotations (leave reasons, class notes, etc.)."""
+    with store.lock:
+        course = _get_course_or_404(store, course_id)
+        current = now_local()
+        now_str = format_iso(current)
+        course["annotations"] = payload.annotations.strip()
+        course["annotations_updated_at"] = now_str
+        course["updated_at"] = now_str
+        store.save_course(course)
+        return CourseAnnotationsOut(
+            course_id=course["id"],
+            annotations=course["annotations"],
+            annotations_updated_at=current,
+        )
 
 
 # ---------- Admin Attendance Management ----------

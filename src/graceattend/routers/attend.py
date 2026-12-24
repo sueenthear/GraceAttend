@@ -11,6 +11,8 @@ from graceattend.schemas import (
     AttendCheckinRequest,
     AttendCheckinResponse,
     AttendCourseView,
+    CourseAnnotationsOut,
+    CourseAnnotationsUpdate,
 )
 from graceattend.services import (
     build_attendance_entries_and_summary,
@@ -88,8 +90,42 @@ def get_attend_course(
             status=course_status,
             status_label=COURSE_STATUS_LABEL_MAP[course_status],
             can_checkin=(course_status == "in_progress"),
+            annotations=course.get("annotations", ""),
+            annotations_updated_at=(
+                parse_iso(course["annotations_updated_at"])
+                if course.get("annotations_updated_at")
+                else None
+            ),
             attendance_summary=summary,
             members=entries,
+        )
+
+
+@router.put("/{checkin_key}/annotations", response_model=CourseAnnotationsOut)
+def update_attend_annotations(
+    checkin_key: str,
+    payload: CourseAnnotationsUpdate,
+    store: JsonFileStore = Depends(get_store),
+) -> CourseAnnotationsOut:
+    """Update course annotations from the /attend page while the course is in progress."""
+    with store.lock:
+        course = _get_course_by_key_or_404(store, checkin_key)
+        current = now_local()
+        course_status = compute_course_status(course, current)
+        if course_status == "not_started":
+            raise HTTPException(status_code=403, detail="课程尚未开始，暂不可编辑批注")
+        if course_status == "ended":
+            raise HTTPException(status_code=403, detail="课程已结束，仅管理员可在后台编辑批注")
+
+        now_str = format_iso(current)
+        course["annotations"] = payload.annotations.strip()
+        course["annotations_updated_at"] = now_str
+        course["updated_at"] = now_str
+        store.save_course(course)
+        return CourseAnnotationsOut(
+            course_id=course["id"],
+            annotations=course["annotations"],
+            annotations_updated_at=current,
         )
 
 

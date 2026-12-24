@@ -92,6 +92,7 @@ def build_attendance_entries_and_summary(
     late_only_count = 0
     early_leave_only_count = 0
     late_and_early_leave_count = 0
+    leave_count = 0
     absent_marked_count = 0
 
     for member in members:
@@ -126,6 +127,8 @@ def build_attendance_entries_and_summary(
             early_leave_only_count += 1
         elif flag_set == {"late", "early_leave"}:
             late_and_early_leave_count += 1
+        elif flag_set == {"leave"}:
+            leave_count += 1
         elif flag_set == {"absent"}:
             absent_marked_count += 1
 
@@ -154,6 +157,7 @@ def build_attendance_entries_and_summary(
         late_and_early_leave_count=late_and_early_leave_count,
         late_total_count=late_only_count + late_and_early_leave_count,
         early_leave_total_count=early_leave_only_count + late_and_early_leave_count,
+        leave_count=leave_count,
         absent_marked_count=absent_marked_count,
         absent_effective_count=absent_marked_count + unmarked_count,
     )
@@ -182,6 +186,12 @@ def build_course_out(
         auto_end_time=parse_iso(course["auto_end_time"]),
         status=status,
         status_label=COURSE_STATUS_LABEL_MAP[status],
+        annotations=course.get("annotations", ""),
+        annotations_updated_at=(
+            parse_iso(course["annotations_updated_at"])
+            if course.get("annotations_updated_at")
+            else None
+        ),
         attendance_summary=summary,
         created_at=parse_iso(course["created_at"]),
         updated_at=parse_iso(course["updated_at"]),

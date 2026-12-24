@@ -219,54 +219,53 @@
       .course-grid { grid-template-columns: 1fr; }
     }
 
-    /* Compact Row (List) View for Courses */
+    /* Compact Row (List) View for Courses — Strictly Aligned Columns */
     .course-list {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
     }
 
     .course-row {
       background: var(--surface);
       border: 1px solid var(--border);
+      border-left: 4px solid var(--border-strong);
       border-radius: var(--radius-md);
-      padding: 14px 18px 14px 20px;
+      padding: 13px 16px 13px 18px;
       box-shadow: var(--shadow-xs);
       display: grid;
-      grid-template-columns: minmax(210px, 1.35fr) auto minmax(220px, 1fr) minmax(190px, 0.95fr) auto;
+      grid-template-columns: minmax(195px, 1.2fr) 172px 176px 262px 188px;
       align-items: center;
-      gap: 16px;
+      gap: 14px;
       position: relative;
-      overflow: hidden;
+      overflow: visible;
       transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
     }
 
-    .course-row::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 0;
-      width: 4px;
-      background: var(--border);
+    .course-row.status-in_progress {
+      border-left-color: #10b981;
     }
 
-    .course-row.status-in_progress::before {
-      background: linear-gradient(180deg, #10b981, #34d399);
+    .course-row.status-not_started {
+      border-left-color: #4f46e5;
     }
 
-    .course-row.status-not_started::before {
-      background: linear-gradient(180deg, #4f46e5, #818cf8);
-    }
-
-    .course-row.status-ended::before {
-      background: #cbd5e1;
+    .course-row.status-ended {
+      border-left-color: #cbd5e1;
     }
 
     .course-row:hover {
-      transform: translateY(-1px);
       box-shadow: var(--shadow-sm);
       border-color: var(--border-strong);
+    }
+
+    .course-row.status-in_progress:hover { border-left-color: #059669; }
+    .course-row.status-not_started:hover { border-left-color: #4338ca; }
+    .course-row.status-ended:hover { border-left-color: #94a3b8; }
+
+    .course-row.menu-open,
+    .course-card.menu-open {
+      z-index: 40;
     }
 
     .course-row-main {
@@ -276,63 +275,225 @@
     .course-row-title-line {
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 4px;
+      gap: 7px;
+      flex-wrap: nowrap;
+      min-width: 0;
+      margin-bottom: 5px;
     }
 
     .course-row-title {
-      font-size: 15px;
+      font-size: 14.8px;
       font-weight: 700;
       letter-spacing: -0.015em;
       color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
     }
 
     .course-row-key {
       display: flex;
       align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
+      gap: 5px;
+      flex-wrap: nowrap;
+    }
+
+    .course-row-key .key-chip {
+      min-width: 96px;
+      justify-content: center;
+      padding: 4px 8px;
+      font-size: 12.2px;
+      letter-spacing: 0.08em;
+    }
+
+    .icon-btn-sm {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: 7px;
+      display: inline-grid;
+      place-items: center;
+      flex-shrink: 0;
     }
 
     .course-row-time {
       font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: 11.8px;
       color: var(--ink-secondary);
-      line-height: 1.5;
+      line-height: 1.55;
+      white-space: nowrap;
     }
 
     .course-row-stats {
       display: flex;
       flex-direction: column;
       gap: 6px;
-      min-width: 170px;
+      min-width: 0;
+    }
+
+    .row-stats-nums {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4px;
+      font-size: 11.2px;
+      font-weight: 600;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .row-stats-nums span {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
     }
 
     .course-row-actions {
       display: flex;
       align-items: center;
       gap: 6px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       justify-content: flex-end;
     }
 
-    @media (max-width: 1180px) {
+    /* "..." Overflow More Menu */
+    .more-menu-wrap {
+      position: relative;
+      display: inline-flex;
+      flex-shrink: 0;
+    }
+
+    .more-menu-btn {
+      width: 30px;
+      height: 28px;
+      padding: 0;
+      border-radius: 7px;
+      display: inline-grid;
+      place-items: center;
+      font-weight: 700;
+    }
+
+    .more-menu-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      min-width: 168px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      padding: 5px;
+      z-index: 95;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      animation: modalPop 0.13s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .more-menu-item {
+      width: 100%;
+      border: none;
+      background: transparent;
+      border-radius: 7px;
+      padding: 7.5px 10px;
+      text-align: left;
+      font-family: inherit;
+      font-size: 12.6px;
+      font-weight: 550;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .more-menu-item:hover {
+      background: var(--surface-subtle);
+      color: var(--ink);
+    }
+
+    .more-menu-item.item-success { color: var(--normal-deep); }
+    .more-menu-item.item-success:hover { background: var(--normal-soft); }
+    .more-menu-item.item-danger { color: var(--absent-deep); }
+    .more-menu-item.item-danger:hover { background: var(--absent-soft); }
+
+    .more-menu-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 3px 6px;
+    }
+
+    .note-btn-pill {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .note-btn-pill.has-notes {
+      background: var(--gold-soft);
+      border-color: var(--gold-border);
+      color: var(--gold-deep);
+    }
+
+    .note-btn-pill.has-notes:hover {
+      background: #f9eed4;
+      border-color: var(--gold);
+      color: var(--ink);
+    }
+
+    .note-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--gold);
+      display: inline-block;
+    }
+
+    .note-badge-btn {
+      background: var(--gold-soft);
+      color: var(--gold-deep);
+      border: 1px solid var(--gold-border);
+      cursor: pointer;
+      font-family: inherit;
+      flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .note-badge-btn:hover {
+      background: #f8ebd0;
+      border-color: var(--gold);
+    }
+
+    @media (max-width: 1200px) {
       .course-row {
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 10px 14px;
+      }
+      .course-row-key,
+      .course-row-time,
+      .course-row-stats {
+        grid-column: 1 / 2;
       }
       .course-row-actions {
-        grid-column: 1 / -1;
-        justify-content: flex-start;
-        padding-top: 8px;
-        border-top: 1px solid var(--border);
+        grid-column: 2 / 3;
+        grid-row: 1 / 2;
+        align-self: start;
       }
     }
 
     @media (max-width: 640px) {
       .course-row {
         grid-template-columns: 1fr;
+      }
+      .course-row-actions {
+        grid-column: 1 / -1;
+        grid-row: auto;
+        justify-content: flex-start;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
       }
     }
 
@@ -375,6 +536,7 @@
     .course-card {
       background: var(--surface);
       border: 1px solid var(--border);
+      border-top: 3px solid var(--border-strong);
       border-radius: var(--radius-lg);
       padding: 18px 20px;
       box-shadow: var(--shadow-sm);
@@ -382,30 +544,20 @@
       flex-direction: column;
       gap: 14px;
       position: relative;
-      overflow: hidden;
+      overflow: visible;
       transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.18s ease;
     }
 
-    .course-card::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 3px;
-      background: var(--border);
+    .course-card.status-in_progress {
+      border-top-color: #10b981;
     }
 
-    .course-card.status-in_progress::before {
-      background: linear-gradient(90deg, #10b981, #34d399);
+    .course-card.status-not_started {
+      border-top-color: #4f46e5;
     }
 
-    .course-card.status-not_started::before {
-      background: linear-gradient(90deg, #4f46e5, #818cf8);
-    }
-
-    .course-card.status-ended::before {
-      background: #cbd5e1;
+    .course-card.status-ended {
+      border-top-color: #cbd5e1;
     }
 
     .course-card:hover {
@@ -413,6 +565,10 @@
       box-shadow: var(--shadow-md);
       border-color: var(--border-strong);
     }
+
+    .course-card.status-in_progress:hover { border-top-color: #059669; }
+    .course-card.status-not_started:hover { border-top-color: #4338ca; }
+    .course-card.status-ended:hover { border-top-color: #94a3b8; }
 
     .course-card-top {
       display: flex;
@@ -490,8 +646,9 @@
 
     .course-actions {
       display: flex;
+      align-items: center;
       gap: 7px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       padding-top: 12px;
       border-top: 1px solid var(--border);
     }
@@ -1238,9 +1395,247 @@
       color: var(--ink-muted);
       flex-wrap: wrap;
     }
+
+    /* Admin Token Auth Gate Overlay */
+    .auth-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 320;
+      background:
+        radial-gradient(ellipse 90% 55% at 50% -10%, rgba(184, 146, 74, 0.14), transparent 65%),
+        linear-gradient(180deg, #faf8f4 0%, #f1ede4 100%);
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 430px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--gold-border);
+      border-radius: var(--radius-xl);
+      padding: 32px 28px 26px;
+      box-shadow: 0 24px 60px -16px rgba(23, 32, 56, 0.22);
+      animation: modalPop 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .auth-emblem {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 14px;
+      border-radius: 15px;
+      background: linear-gradient(145deg, #172038 0%, #2a3a66 100%);
+      color: #f6e7c5;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(212, 175, 102, 0.45);
+      box-shadow: 0 10px 24px -6px rgba(23, 32, 56, 0.32);
+    }
+
+    .auth-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .auth-input-wrap .input {
+      padding-right: 64px;
+    }
+
+    .auth-toggle-vis {
+      position: absolute;
+      right: 8px;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-family: inherit;
+    }
+
+    .auth-toggle-vis:hover {
+      background: var(--surface-muted);
+      color: var(--ink);
+    }
+
+    /* Nav pending badge */
+    .nav-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--absent);
+      color: #fff;
+      font-size: 10.8px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-left: 2px;
+    }
+
+    /* Standalone Course Annotations Modal */
+    .ann-member-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      max-height: 92px;
+      overflow-y: auto;
+      padding: 2px 0;
+    }
+
+    .ann-member-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3.5px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--gold-border);
+      background: var(--gold-soft);
+      color: var(--gold-deep);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.13s ease;
+    }
+
+    .ann-member-chip:hover {
+      background: #f8e8c6;
+      border-color: var(--gold);
+      color: var(--ink);
+    }
+
+    /* Advices Management Tab */
+    .advice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .advice-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px 16px 22px;
+      box-shadow: var(--shadow-xs);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .advice-card::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: var(--border-strong);
+    }
+
+    .advice-card.status-pending::before { background: #d97706; }
+    .advice-card.status-reviewed::before { background: #4f46e5; }
+    .advice-card.status-adopted::before { background: #059669; }
+
+    .advice-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .advice-content-box {
+      padding: 12px 14px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--ink);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .advice-admin-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .advice-note-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .token-policy-card {
+      background: linear-gradient(135deg, #fffdf9 0%, #f8f5ec 100%);
+      border: 1px solid var(--gold-border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .token-form-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
   </style>
 </head>
 <body>
+  <!-- ==================== ADMIN TOKEN AUTH OVERLAY ==================== -->
+  <div class="auth-overlay hidden" id="adminAuthOverlay" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div class="auth-card">
+      <div class="auth-emblem" aria-hidden="true">
+        <svg class="icon" style="width:27px; height:27px; stroke-width:1.9;" viewBox="0 0 24 24">
+          <line x1="12" y1="3" x2="12" y2="21"></line>
+          <line x1="7" y1="8.5" x2="17" y2="8.5"></line>
+        </svg>
+      </div>
+      <div style="text-align:center; margin-bottom:20px;">
+        <h1 id="authTitle" style="margin:0 0 6px; font-size:21px; font-weight:750; letter-spacing:-0.02em; color:var(--ink);">管理后台鉴权</h1>
+        <p style="margin:0; font-size:13px; color:var(--ink-muted);">请输入管理员 Token 以进入 GraceAttend 控制台</p>
+      </div>
+
+      <form id="adminLoginForm">
+        <div class="form-group">
+          <label class="form-label" for="adminTokenLoginInput">管理员 Token</label>
+          <div class="auth-input-wrap">
+            <input class="input mono" id="adminTokenLoginInput" type="password" required autocomplete="current-password" placeholder="请输入管理员 Token" />
+            <button class="auth-toggle-vis" id="toggleLoginTokenVisBtn" type="button">显示</button>
+          </div>
+          <div class="form-hint" id="authDefaultHint">首次使用默认 Token 为 <code class="mono">Admin123</code>，登录后可在「应用设置」中修改。</div>
+        </div>
+
+        <div class="banner banner-error hidden" id="adminLoginError" style="margin-bottom:14px;"></div>
+
+        <button class="btn btn-primary" id="adminLoginSubmitBtn" type="submit" style="width:100%; padding:11px 16px; font-size:14.2px;">
+          验证并进入后台
+        </button>
+      </form>
+    </div>
+  </div>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
@@ -1275,6 +1670,11 @@
           <svg class="icon" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
           分组管理
         </button>
+        <button class="nav-tab" data-tab="advices" role="tab">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+          建议箱
+          <span class="nav-badge hidden" id="advicesPendingBadge">0</span>
+        </button>
         <button class="nav-tab" data-tab="settings" role="tab">
           <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
           应用设置
@@ -1282,25 +1682,8 @@
       </div>
 
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-        <div class="lan-switcher" id="lanSwitcher">
-          <div class="lan-pill" id="lanInfoPill" title="点击展开切换所有局域网 IP">
-            <button class="lan-toggle-btn" id="lanDropdownToggle" type="button" aria-expanded="false">
-              <span class="live-dot"></span>
-              <span id="lanAdapterTag" style="color:var(--ink-muted);">局域网</span>
-              <strong class="mono" id="lanUrlText" style="color:var(--ink);">加载中...</strong>
-              <svg class="icon icon-sm chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
-            </button>
-            <button class="btn btn-sm" style="border-radius:999px; padding:3px 9px;" id="copyLanUrlBtn" type="button">复制</button>
-          </div>
-          <div class="lan-dropdown hidden" id="lanDropdownMenu">
-            <div class="lan-dropdown-head">
-              <span id="lanDropdownTitle">可用局域网地址</span>
-              <button class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:11.5px;" id="refreshLanIpsBtn" type="button">刷新网卡</button>
-            </div>
-            <div id="lanOptionsList"></div>
-          </div>
-        </div>
         <span class="mono clock-chip" id="serverClock">--:--:--</span>
+        <button class="btn btn-sm hidden" id="adminLogoutBtn" type="button" title="退出管理登录并锁定控制台">退出</button>
       </div>
     </div>
   </header>
@@ -1390,9 +1773,9 @@
         </div>
         <div class="kpi-card">
           <div>
-            <div class="kpi-label">异常记录（缺勤/迟到/早退）</div>
+            <div class="kpi-label">异常与请假（缺勤/迟到/早退/请假）</div>
             <div class="kpi-num" style="color:var(--absent);" id="ov-kpi-absent">0</div>
-            <div class="kpi-sub" id="ov-kpi-anomaly-sub">迟到 0 · 早退 0 · 迟到+早退 0</div>
+            <div class="kpi-sub" id="ov-kpi-anomaly-sub">请假 0 · 迟到 0 · 早退 0 · 迟到+早退 0</div>
           </div>
           <div class="kpi-icon" style="background:var(--absent-soft); color:var(--absent);">
             <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
@@ -1465,6 +1848,35 @@
 
     <!-- ==================== COURSES TAB ==================== -->
     <section id="tab-courses">
+      <div class="toolbar" style="margin-bottom:16px;">
+        <div>
+          <h2 style="margin:0; font-size:18px; font-weight:750; letter-spacing:-0.02em;">课程管理</h2>
+          <div class="form-hint" style="margin-top:2px;">管理聚会课程与签到时间窗口，可将右侧局域网 <code class="mono">/attend</code> 签到入口复制下发给成员</div>
+        </div>
+        <div class="toolbar-right">
+          <div class="lan-switcher" id="lanSwitcher">
+            <div class="lan-pill" id="lanInfoPill" title="点击展开切换所有局域网 IP">
+              <button class="lan-toggle-btn" id="lanDropdownToggle" type="button" aria-expanded="false">
+                <span class="live-dot"></span>
+                <span style="color:var(--ink-muted);">签到入口</span>
+                <span class="badge badge-unmarked" id="lanAdapterTag" style="font-size:10.5px; padding:1px 6px;">局域网</span>
+                <strong class="mono" id="lanUrlText" style="color:var(--ink);">加载中...</strong>
+                <svg class="icon icon-sm chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+              <button class="btn btn-sm" style="border-radius:999px; padding:3px 9px;" id="copyLanUrlBtn" type="button">复制链接</button>
+              <a class="btn btn-ghost btn-sm" style="border-radius:999px; padding:3px 9px;" href="/attend" target="_blank" rel="noopener">预览</a>
+            </div>
+            <div class="lan-dropdown hidden" id="lanDropdownMenu">
+              <div class="lan-dropdown-head">
+                <span id="lanDropdownTitle">可用局域网地址</span>
+                <button class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:11.5px;" id="refreshLanIpsBtn" type="button">刷新网卡</button>
+              </div>
+              <div id="lanOptionsList"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="kpi-strip">
         <div class="kpi-card">
           <div>
@@ -1616,6 +2028,93 @@
       </div>
     </section>
 
+    <!-- ==================== ADVICES TAB ==================== -->
+    <section id="tab-advices" class="hidden">
+      <div class="toolbar">
+        <div>
+          <h2 style="margin:0; font-size:18px; font-weight:750; letter-spacing:-0.02em;">成员建议箱</h2>
+          <div class="form-hint" style="margin-top:2px;">查看并处理局域网成员通过手机端 <code class="mono">/advice</code> 提交的匿名或实名改良建议</div>
+        </div>
+        <div class="toolbar-right">
+          <div class="lan-pill" style="padding:4px 8px 4px 12px;">
+            <span style="color:var(--ink-muted); font-size:12px;">建议入口</span>
+            <strong class="mono" id="adviceLanUrlText" style="color:var(--ink); font-size:12px;">-</strong>
+            <button class="btn btn-sm" style="border-radius:999px; padding:3px 9px;" id="copyAdviceUrlBtn" type="button">复制链接</button>
+            <a class="btn btn-ghost btn-sm" style="border-radius:999px; padding:3px 9px;" href="/advice" target="_blank" rel="noopener">预览</a>
+          </div>
+          <button class="btn" id="refreshAdvicesBtn" type="button">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+            刷新
+          </button>
+        </div>
+      </div>
+
+      <div class="kpi-strip">
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">全部建议</div>
+            <div class="kpi-num" id="adv-kpi-all">0</div>
+          </div>
+          <div class="kpi-icon" style="background:var(--surface-muted); color:var(--ink-secondary);">
+            <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">待查看</div>
+            <div class="kpi-num" style="color:var(--late);" id="adv-kpi-pending">0</div>
+          </div>
+          <div class="kpi-icon" style="background:var(--late-soft); color:var(--late);">
+            <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">已阅</div>
+            <div class="kpi-num" style="color:var(--accent);" id="adv-kpi-reviewed">0</div>
+          </div>
+          <div class="kpi-icon" style="background:var(--accent-soft); color:var(--accent);">
+            <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">已采纳</div>
+            <div class="kpi-num" style="color:var(--normal);" id="adv-kpi-adopted">0</div>
+          </div>
+          <div class="kpi-icon" style="background:var(--normal-soft); color:var(--normal);">
+            <svg class="icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="filter-pills" id="adviceStatusFilters">
+          <button class="filter-pill active" data-adv-status="" type="button">全部 <span class="filter-count" id="adv-count-all">0</span></button>
+          <button class="filter-pill" data-adv-status="pending" type="button">待查看 <span class="filter-count" id="adv-count-pending">0</span></button>
+          <button class="filter-pill" data-adv-status="reviewed" type="button">已阅 <span class="filter-count" id="adv-count-reviewed">0</span></button>
+          <button class="filter-pill" data-adv-status="adopted" type="button">已采纳 <span class="filter-count" id="adv-count-adopted">0</span></button>
+        </div>
+
+        <div class="toolbar-right">
+          <select class="select" id="adviceAnonFilter" style="width:auto;">
+            <option value="">匿名与实名</option>
+            <option value="true">仅看匿名</option>
+            <option value="false">仅看实名</option>
+          </select>
+          <div class="search-wrap">
+            <svg class="icon search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input class="input" id="adviceSearchInput" placeholder="搜索建议内容、姓名或分类..." style="width:240px;" />
+          </div>
+        </div>
+      </div>
+
+      <div id="advicesList" class="advice-list"></div>
+      <div id="advicesEmpty" class="card empty-state hidden">
+        暂未收到改良建议。您可以将上方的局域网 <code class="mono">/advice</code> 地址分享给成员，支持手机端匿名或实名反馈。
+      </div>
+    </section>
+
     <!-- ==================== SETTINGS TAB ==================== -->
     <section id="tab-settings" class="hidden">
       <div class="toolbar">
@@ -1746,6 +2245,29 @@
             </div>
           </div>
 
+          <!-- Admin Token Security Card -->
+          <div class="token-policy-card">
+            <div class="policy-card-head">
+              <div>
+                <div class="policy-route-code">管理员鉴权 Token</div>
+                <div class="form-hint" style="margin-top:3px;">用于保护管理后台及管理 API（<code class="mono">X-Admin-Token</code> / <code class="mono">Authorization: Bearer</code>），默认值为 <code class="mono">Admin123</code></div>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="mono" style="font-size:12.5px; color:var(--ink-secondary);">当前：<strong id="settingsTokenMasked">Ad****23</strong></span>
+                <span class="badge badge-late" id="settingsTokenStatusBadge">默认 Token，建议修改</span>
+              </div>
+            </div>
+
+            <form id="adminTokenForm" class="token-form-row">
+              <div class="auth-input-wrap" style="flex:1; min-width:220px; max-width:340px;">
+                <input class="input mono" id="newAdminTokenInput" type="password" minlength="4" maxlength="128" required placeholder="输入新的管理员 Token（至少 4 位）" />
+                <button class="auth-toggle-vis" id="toggleSettingsTokenVisBtn" type="button">显示</button>
+              </div>
+              <button class="btn btn-primary btn-sm" type="submit">更新鉴权 Token</button>
+              <span class="form-hint" style="margin:0;">更新后当前浏览器会话将自动续签，其他终端需使用新 Token 登录。</span>
+            </form>
+          </div>
+
           <!-- Connection Endpoints Table -->
           <div>
             <div style="font-size:13px; font-weight:650; color:var(--ink-secondary); margin-bottom:10px;">本机与局域网可用入口地址</div>
@@ -1756,6 +2278,7 @@
                     <th>网卡 / 来源</th>
                     <th>IP 地址</th>
                     <th>/attend 签到地址</th>
+                    <th>/advice 建议箱地址</th>
                     <th>/admin 管理地址</th>
                   </tr>
                 </thead>
@@ -1928,7 +2451,7 @@
             <button class="filter-pill active" data-storage-cat="" type="button">全部文件</button>
             <button class="filter-pill" data-storage-cat="group" type="button">分组文件</button>
             <button class="filter-pill" data-storage-cat="course" type="button">课程文件</button>
-            <button class="filter-pill" data-storage-cat="settings" type="button">应用配置</button>
+            <button class="filter-pill" data-storage-cat="settings" type="button">配置与扩展</button>
           </div>
         </div>
 
@@ -2043,7 +2566,7 @@
 
           <div class="about-credit-box">
             <div>
-              <div style="font-size:11.8px; font-weight:600; color:var(--gold-deep); margin-bottom:4px;">作者与致谢 · 荣神益人</div>
+              <div style="font-size:11.8px; font-weight:600; color:var(--gold-deep); margin-bottom:4px;">作者与致谢</div>
               <div style="font-size:18px; font-weight:750; letter-spacing:-0.015em; color:var(--ink);">
                 Sue Enthear
               </div>
@@ -2219,6 +2742,10 @@
           <div class="form-hint" id="attModalSubtitle"></div>
         </div>
         <div class="toolbar-right">
+          <button class="btn btn-sm note-btn-pill" id="attOpenAnnotationsBtn" type="button">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+            课程批注
+          </button>
           <button class="btn btn-sm" id="attExportCsvBtn" type="button">导出 CSV</button>
           <button class="btn btn-warning btn-sm" id="attMarkUnmarkedAbsentBtn" type="button">将未签标为缺勤</button>
           <button class="btn btn-sm" id="attRefreshBtn" type="button">刷新</button>
@@ -2234,7 +2761,7 @@
             <svg class="icon search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             <input class="input" id="attSearchInput" placeholder="搜索成员姓名或编号..." />
           </div>
-          <div class="form-hint">管理员可随时调整状态；「迟到」与「早退」可同时选中，再次点击可取消。</div>
+          <div class="form-hint">管理员可随时调整状态；「请假」独立于缺勤，「迟到」与「早退」可同时选中。</div>
         </div>
 
         <div class="table-wrap" style="border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden;">
@@ -2245,12 +2772,52 @@
                 <th>编号</th>
                 <th>当前状态</th>
                 <th>签到/更新时间</th>
-                <th>状态操作（迟到与早退可共选）</th>
+                <th>状态操作（支持请假，迟到与早退可共选）</th>
               </tr>
             </thead>
             <tbody id="attTableBody"></tbody>
           </table>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: STANDALONE COURSE ANNOTATIONS ==================== -->
+  <div class="modal-backdrop hidden" id="courseAnnotationsModal">
+    <div class="modal" style="max-width:740px;">
+      <div class="modal-header">
+        <div>
+          <h3 class="card-title" id="standaloneAnnTitle">课程批注</h3>
+          <div class="form-hint" id="standaloneAnnSubtitle">加载中...</div>
+        </div>
+        <div class="toolbar-right">
+          <button class="btn btn-sm" id="refreshStandaloneAnnBtn" type="button">刷新</button>
+          <button class="btn btn-ghost btn-sm" data-close-modal="courseAnnotationsModal" type="button">关闭</button>
+        </div>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
+        <div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+            <span style="font-size:12.2px; font-weight:650; color:var(--gold-deep);">批注内容预览（自动高亮本组成员姓名）</span>
+            <span class="mono" id="standaloneAnnUpdatedAt" style="font-size:11.5px; color:var(--ink-muted);"></span>
+          </div>
+          <div class="annotation-preview-box" id="standaloneAnnPreview" style="min-height:110px; max-height:220px; overflow-y:auto;"></div>
+        </div>
+
+        <div>
+          <div style="font-size:12.2px; font-weight:600; color:var(--ink-muted); margin-bottom:6px;">点击成员姓名快捷插入并高亮：</div>
+          <div class="ann-member-chips" id="standaloneAnnMemberChips"></div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="standaloneAnnInput">编辑课程批注（请假原因、代祷事项与课堂琐事）</label>
+          <textarea class="textarea" id="standaloneAnnInput" style="min-height:130px;" placeholder="例如：@林恩典 因家事请假一次&#10;课堂分享与敬拜气氛融洽..."></textarea>
+          <div class="form-hint">快捷键 <code class="mono">Ctrl + Enter</code> 或 <code class="mono">Ctrl + S</code> 可快速保存。</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="courseAnnotationsModal" type="button">取消</button>
+        <button class="btn btn-primary" id="saveStandaloneAnnBtn" type="button">保存批注</button>
       </div>
     </div>
   </div>

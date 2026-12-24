@@ -45,6 +45,11 @@
   --early-soft: #f5f3ff;
   --early-border: #ddd6fe;
 
+  --leave: #0284c7;
+  --leave-deep: #0369a1;
+  --leave-soft: #f0f9ff;
+  --leave-border: #bae6fd;
+
   --absent: #e11d48;
   --absent-deep: #be123c;
   --absent-soft: #fff1f2;
@@ -514,6 +519,12 @@ html, body {
   border-color: var(--early-border);
 }
 
+.badge-leave {
+  background: var(--leave-soft);
+  color: var(--leave-deep);
+  border-color: var(--leave-border);
+}
+
 .badge-absent {
   background: var(--absent-soft);
   color: var(--absent-deep);
@@ -574,6 +585,7 @@ html, body {
 .progress-seg-normal { background: var(--normal); }
 .progress-seg-late { background: var(--late); }
 .progress-seg-early { background: var(--early); }
+.progress-seg-leave { background: var(--leave); }
 .progress-seg-absent { background: var(--absent); }
 
 /* ==================== Member Avatar ==================== */
@@ -595,6 +607,7 @@ html, body {
 .avatar-normal { background: var(--normal-soft); color: var(--normal-deep); border-color: var(--normal-border); }
 .avatar-late { background: var(--late-soft); color: var(--late-deep); border-color: var(--late-border); }
 .avatar-early_leave { background: var(--early-soft); color: var(--early-deep); border-color: var(--early-border); }
+.avatar-leave { background: var(--leave-soft); color: var(--leave-deep); border-color: var(--leave-border); }
 .avatar-absent { background: var(--absent-soft); color: var(--absent-deep); border-color: var(--absent-border); }
 
 /* ==================== Tactile Status Pill Selector ==================== */
@@ -606,30 +619,75 @@ html, body {
   border-radius: 11px;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 .status-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  padding: 5.5px 11.5px;
+  min-width: 52px;
+  padding: 5.5px 11px;
   border-radius: 8px;
-  border: 1px solid transparent;
+  border: 1.5px solid transparent;
   background: transparent;
   color: var(--ink-secondary);
   font-size: 12.5px;
-  font-weight: 550;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  transition: all 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
   font-family: inherit;
   user-select: none;
 }
 
 .status-pill:hover:not(:disabled) {
-  background: var(--surface);
+  background: transparent;
+  border-color: var(--border-strong);
   color: var(--ink);
-  box-shadow: var(--shadow-xs);
+}
+
+/* Colored hollow outline hover (no white background) */
+.status-pill[data-flag="normal"]:not(.active-normal):hover:not(:disabled),
+.status-pill[data-att-flag="normal"]:not(.active-normal):hover:not(:disabled) {
+  background: transparent;
+  border-color: var(--normal);
+  color: var(--normal-deep);
+  box-shadow: inset 0 0 0 0.5px var(--normal);
+}
+
+.status-pill[data-flag="late"]:not(.active-late):hover:not(:disabled),
+.status-pill[data-att-flag="late"]:not(.active-late):hover:not(:disabled) {
+  background: transparent;
+  border-color: var(--late);
+  color: var(--late-deep);
+  box-shadow: inset 0 0 0 0.5px var(--late);
+}
+
+.status-pill[data-flag="early_leave"]:not(.active-early_leave):hover:not(:disabled),
+.status-pill[data-att-flag="early_leave"]:not(.active-early_leave):hover:not(:disabled) {
+  background: transparent;
+  border-color: var(--early);
+  color: var(--early-deep);
+  box-shadow: inset 0 0 0 0.5px var(--early);
+}
+
+.status-pill[data-flag="leave"]:not(.active-leave):hover:not(:disabled),
+.status-pill[data-att-flag="leave"]:not(.active-leave):hover:not(:disabled) {
+  background: transparent;
+  border-color: var(--leave);
+  color: var(--leave-deep);
+  box-shadow: inset 0 0 0 0.5px var(--leave);
+}
+
+.status-pill[data-flag="absent"]:not(.active-absent):hover:not(:disabled),
+.status-pill[data-att-flag="absent"]:not(.active-absent):hover:not(:disabled) {
+  background: transparent;
+  border-color: var(--absent);
+  color: var(--absent-deep);
+  box-shadow: inset 0 0 0 0.5px var(--absent);
 }
 
 .status-pill:disabled {
@@ -637,31 +695,43 @@ html, body {
   cursor: not-allowed;
 }
 
-.status-pill.active-normal {
+.status-pill.active-normal,
+.status-pill.active-normal:hover:not(:disabled) {
   background: var(--normal);
+  border-color: var(--normal);
   color: #fff;
-  font-weight: 600;
   box-shadow: 0 2px 6px rgba(5, 150, 105, 0.28);
 }
 
-.status-pill.active-late {
+.status-pill.active-late,
+.status-pill.active-late:hover:not(:disabled) {
   background: var(--late);
+  border-color: var(--late);
   color: #fff;
-  font-weight: 600;
   box-shadow: 0 2px 6px rgba(217, 119, 6, 0.28);
 }
 
-.status-pill.active-early_leave {
+.status-pill.active-early_leave,
+.status-pill.active-early_leave:hover:not(:disabled) {
   background: var(--early);
+  border-color: var(--early);
   color: #fff;
-  font-weight: 600;
   box-shadow: 0 2px 6px rgba(124, 58, 237, 0.28);
 }
 
-.status-pill.active-absent {
-  background: var(--absent);
+.status-pill.active-leave,
+.status-pill.active-leave:hover:not(:disabled) {
+  background: var(--leave);
+  border-color: var(--leave);
   color: #fff;
-  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.28);
+}
+
+.status-pill.active-absent,
+.status-pill.active-absent:hover:not(:disabled) {
+  background: var(--absent);
+  border-color: var(--absent);
+  color: #fff;
   box-shadow: 0 2px 6px rgba(225, 29, 72, 0.26);
 }
 
@@ -949,4 +1019,29 @@ tr:last-child td {
   background: var(--surface-muted);
   border-color: var(--border);
   color: var(--ink-secondary);
+}
+
+/* Highlighted @Name Mention inside Course Annotations */
+.mention-highlight {
+  display: inline-block;
+  padding: 1px 7px;
+  margin: 0 1px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #fdf3d7 0%, #fcecc2 100%);
+  border: 1px solid #e6c678;
+  color: #7c510a;
+  font-weight: 700;
+}
+
+.annotation-preview-box {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+  min-height: 64px;
 }

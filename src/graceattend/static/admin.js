@@ -13,6 +13,8 @@
   }
 
   const state = {
+    authenticated: false,
+    booted: false,
     activeTab: "courses",
     courseLayout: loadSavedCourseLayout(),
     courseAutoRefresh: true,
@@ -38,6 +40,7 @@
     lanInterfaces: [],
     selectedLanIp: "",
     lanBaseAttendUrl: `${window.location.origin}/attend`,
+    lanBaseAdviceUrl: `${window.location.origin}/advice`,
     groups: [],
     selectedGroupId: null,
     selectedGroupDetail: null,
@@ -47,7 +50,39 @@
     courseCounts: { all: 0, not_started: 0, in_progress: 0, ended: 0 },
     attendanceCourseId: null,
     attendanceDetail: null,
+    standaloneAnnCourseId: null,
+    standaloneAnnDetail: null,
+    standaloneAnnDirty: false,
+    advices: [],
+    adviceCounts: { all: 0, pending: 0, reviewed: 0, adopted: 0 },
+    adviceFilterStatus: "",
+    adviceFilterAnonymous: "",
   };
+
+  function showAuthOverlay(errorMsg = "") {
+    state.authenticated = false;
+    document.getElementById("adminAuthOverlay").classList.remove("hidden");
+    document.getElementById("adminLogoutBtn").classList.add("hidden");
+    const errEl = document.getElementById("adminLoginError");
+    if (errorMsg) {
+      errEl.textContent = errorMsg;
+      errEl.classList.remove("hidden");
+    } else {
+      errEl.textContent = "";
+      errEl.classList.add("hidden");
+    }
+    setTimeout(() => {
+      const inp = document.getElementById("adminTokenLoginInput");
+      if (inp) inp.focus();
+    }, 30);
+  }
+
+  function hideAuthOverlay() {
+    state.authenticated = true;
+    document.getElementById("adminAuthOverlay").classList.add("hidden");
+    document.getElementById("adminLogoutBtn").classList.remove("hidden");
+    document.getElementById("adminLoginError").classList.add("hidden");
+  }
 
   function showToast(message, type = "info") {
     const container = document.getElementById("toastContainer");
@@ -60,6 +95,7 @@
 
   async function api(url, options = {}) {
     const opts = {
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json", ...(options.headers || {}) },
       ...options,
     };
@@ -69,6 +105,10 @@
     const res = await fetch(url, opts);
     if (res.status === 204) return null;
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && !url.startsWith("/api/auth/")) {
+      showAuthOverlay(data.detail || "登录会话已过期或 Token 已变更，请重新输入管理员 Token");
+      throw new Error(data.detail || "请先通过管理员 Token 鉴权");
+    }
     if (!res.ok) {
       const msg = Array.isArray(data.detail)
         ? data.detail.map((d) => d.msg).join("; ")
@@ -105,6 +145,7 @@
   function avatarToneClass(statuses) {
     if (!statuses || !statuses.length) return "";
     if (statuses.includes("normal")) return "avatar-normal";
+    if (statuses.includes("leave")) return "avatar-leave";
     if (statuses.includes("absent")) return "avatar-absent";
     if (statuses.includes("early_leave")) return "avatar-early_leave";
     if (statuses.includes("late")) return "avatar-late";
@@ -116,12 +157,14 @@
     const pNormal = ((s.normal_count || 0) / total) * 100;
     const pLate = ((s.late_only_count || 0) / total) * 100;
     const pEarly = (((s.early_leave_only_count || 0) + (s.late_and_early_leave_count || 0)) / total) * 100;
+    const pLeave = ((s.leave_count || 0) / total) * 100;
     const pAbsent = ((s.absent_marked_count || 0) / total) * 100;
     return `
-      <div class="progress-bar" title="正常 ${s.normal_count} · 迟到 ${s.late_total_count} · 早退 ${s.early_leave_total_count} · 缺勤 ${s.absent_marked_count} · 未签 ${s.unmarked_count}">
+      <div class="progress-bar" title="正常 ${s.normal_count} · 迟到 ${s.late_total_count} · 早退 ${s.early_leave_total_count} · 请假 ${s.leave_count || 0} · 缺勤 ${s.absent_marked_count} · 未签 ${s.unmarked_count}">
         <div class="progress-seg progress-seg-normal" style="width:${pNormal}%"></div>
         <div class="progress-seg progress-seg-late" style="width:${pLate}%"></div>
         <div class="progress-seg progress-seg-early" style="width:${pEarly}%"></div>
+        <div class="progress-seg progress-seg-leave" style="width:${pLeave}%"></div>
         <div class="progress-seg progress-seg-absent" style="width:${pAbsent}%"></div>
       </div>
     `;
@@ -157,11 +200,12 @@
       if (set.size === 1 && set.has("absent")) return [];
       return ["absent"];
     }
-    if (clickedFlag === "normal") {
-      if (set.size === 1 && set.has("normal")) return defaultToAbsent ? ["absent"] : [];
-      return ["normal"];
+    if (clickedFlag === "normal" || clickedFlag === "leave") {
+      if (set.size === 1 && set.has(clickedFlag)) return defaultToAbsent ? ["absent"] : [];
+      return [clickedFlag];
     }
     set.delete("normal");
+    set.delete("leave");
     set.delete("absent");
     if (set.has(clickedFlag)) set.delete(clickedFlag);
     else set.add(clickedFlag);
@@ -178,10 +222,44 @@
     }
     return entry.statuses
       .map((s) => {
-        const label = { normal: "正常", late: "迟到", early_leave: "早退", absent: "缺勤" }[s] || s;
+        const label = { normal: "正常", late: "迟到", early_leave: "早退", leave: "请假", absent: "缺勤" }[s] || s;
         return `<span class="badge badge-${s}">${label}</span>`;
       })
       .join(" ");
+  }
+
+  function escapeRegExp(str) {
+    return String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function highlightAnnotationsHtml(text, names = []) {
+    const raw = String(text || "");
+    if (!raw.trim()) {
+      return `<span style="color:var(--ink-faint); font-style:italic;">暂无批注内容</span>`;
+    }
+    const uniqueNames = Array.from(new Set(names.map((n) => String(n || "").trim()).filter(Boolean)))
+      .sort((a, b) => b.length - a.length);
+    if (!uniqueNames.length) {
+      return escapeHtml(raw);
+    }
+    const tokens = [];
+    for (const name of uniqueNames) {
+      tokens.push(`@${escapeRegExp(name)}`);
+      tokens.push(escapeRegExp(name));
+    }
+    const re = new RegExp(`(${tokens.join("|")})`, "g");
+    const parts = raw.split(re);
+    const nameSet = new Set(uniqueNames);
+    return parts
+      .map((part) => {
+        if (!part) return "";
+        const stripped = part.startsWith("@") ? part.slice(1) : part;
+        if (nameSet.has(stripped)) {
+          return `<span class="mention-highlight">${escapeHtml(part)}</span>`;
+        }
+        return escapeHtml(part);
+      })
+      .join("");
   }
 
   function setLanDropdownOpen(open) {
@@ -196,8 +274,11 @@
   function applySelectedLanInterface(iface, persist = true) {
     state.selectedLanIp = iface.ip;
     state.lanBaseAttendUrl = iface.url;
+    state.lanBaseAdviceUrl = iface.url.replace(/\/attend\/?$/, "/advice");
     document.getElementById("lanAdapterTag").textContent = iface.name || "局域网";
     document.getElementById("lanUrlText").textContent = iface.url;
+    const advUrlEl = document.getElementById("adviceLanUrlText");
+    if (advUrlEl) advUrlEl.textContent = state.lanBaseAdviceUrl;
     if (persist) {
       try {
         localStorage.setItem(STORAGE_LAN_IP_KEY, iface.ip);
@@ -306,12 +387,14 @@
       document.getElementById("tab-overview").classList.toggle("hidden", tab !== "overview");
       document.getElementById("tab-courses").classList.toggle("hidden", tab !== "courses");
       document.getElementById("tab-groups").classList.toggle("hidden", tab !== "groups");
+      document.getElementById("tab-advices").classList.toggle("hidden", tab !== "advices");
       document.getElementById("tab-settings").classList.toggle("hidden", tab !== "settings");
       state.autoRefreshCountdown = 10;
       updateAutoRefreshPill();
       if (tab === "overview") loadOverview();
       if (tab === "courses") loadCourses();
       if (tab === "groups") loadGroups();
+      if (tab === "advices") loadAdvices();
       if (tab === "settings") loadSettingsAndStorage();
     });
   });
@@ -341,9 +424,28 @@
     loadSystemInfo(false);
   });
 
+  function closeAllCourseMenus() {
+    document.querySelectorAll(".more-menu-dropdown:not(.hidden)").forEach((el) => {
+      el.classList.add("hidden");
+    });
+    document.querySelectorAll(".course-row.menu-open, .course-card.menu-open").forEach((el) => {
+      el.classList.remove("menu-open");
+    });
+  }
+
   document.addEventListener("click", (e) => {
     const switcher = document.getElementById("lanSwitcher");
     if (switcher && !switcher.contains(e.target)) {
+      setLanDropdownOpen(false);
+    }
+    if (!e.target.closest(".more-menu-wrap")) {
+      closeAllCourseMenus();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeAllCourseMenus();
       setLanDropdownOpen(false);
     }
   });
@@ -768,21 +870,42 @@
         const s = c.attendance_summary;
         const shareUrl = `${state.lanBaseAttendUrl}?key=${encodeURIComponent(c.checkin_key)}`;
         const liveDot = c.status === "in_progress" ? `<span class="live-dot"></span>` : "";
+        const hasNotes = Boolean((c.annotations || "").trim());
+        const noteBadge = hasNotes
+          ? `<button type="button" class="badge note-badge-btn" data-open-ann="${c.id}" title="在独立窗口中查看或编辑本节课程批注">含批注</button>`
+          : "";
 
-        const actionButtons = `
-          ${
-            c.status !== "in_progress"
-              ? `<button class="btn btn-success btn-sm" data-manual-start="${c.id}" type="button">手动允许签入</button>`
-              : `<button class="btn btn-sm" data-manual-start="${c.id}" type="button">重置签入时间</button>`
-          }
-          ${
-            c.status !== "ended"
-              ? `<button class="btn btn-danger-solid btn-sm" data-manual-end="${c.id}" type="button">手动终止</button>`
-              : ""
-          }
-          <button class="btn btn-accent btn-sm" data-view-att="${c.id}" type="button">签到详情</button>
-          <button class="btn btn-sm" data-edit-course="${c.id}" type="button">编辑</button>
-          <button class="btn btn-danger btn-sm" ${isList ? "" : 'style="margin-left:auto;"'} data-delete-course="${c.id}" type="button">删除</button>
+        const noteButton = `
+          <button class="btn btn-sm note-btn-pill ${hasNotes ? "has-notes" : ""}" data-open-ann="${c.id}" type="button" title="${hasNotes ? "查看/编辑本节课程批注（已有内容）" : "为本节课程添加批注"}">
+            ${hasNotes ? `<span class="note-dot"></span>` : ""}批注
+          </button>
+        `;
+
+        const moreMenuList = `
+          <div class="more-menu-wrap">
+            <button class="btn btn-sm more-menu-btn" data-more-toggle="${c.id}" type="button" aria-haspopup="true" aria-expanded="false" title="更多操作">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor"></circle><circle cx="12" cy="12" r="1.6" fill="currentColor"></circle><circle cx="19" cy="12" r="1.6" fill="currentColor"></circle></svg>
+            </button>
+            <div class="more-menu-dropdown hidden" data-more-menu="${c.id}" role="menu">
+              ${
+                c.status !== "in_progress"
+                  ? `<button class="more-menu-item item-success" data-manual-start="${c.id}" type="button">手动允许签入</button>`
+                  : `<button class="more-menu-item" data-manual-start="${c.id}" type="button">重置签入时间</button>`
+              }
+              ${
+                c.status !== "ended"
+                  ? `<button class="more-menu-item item-danger" data-manual-end="${c.id}" type="button">手动终止签到</button>`
+                  : ""
+              }
+              <div class="more-menu-divider"></div>
+              <button class="more-menu-item" data-open-ann="${c.id}" type="button">查看 / 编辑批注</button>
+              <button class="more-menu-item" data-copy-key="${escapeHtml(c.checkin_key)}" type="button">复制签到 Key</button>
+              <button class="more-menu-item" data-copy-url="${escapeHtml(shareUrl)}" type="button">复制签到链接</button>
+              <div class="more-menu-divider"></div>
+              <button class="more-menu-item" data-edit-course="${c.id}" type="button">编辑课程</button>
+              <button class="more-menu-item item-danger" data-delete-course="${c.id}" type="button">删除课程</button>
+            </div>
+          </div>
         `;
 
         if (isList) {
@@ -790,19 +913,24 @@
           <article class="course-row status-${c.status}">
             <div class="course-row-main">
               <div class="course-row-title-line">
-                <span class="course-row-title">${escapeHtml(c.title)}</span>
-                <span class="badge badge-${c.status}">${liveDot}${escapeHtml(c.status_label)}</span>
+                <span class="course-row-title" title="${escapeHtml(c.title)}">${escapeHtml(c.title)}</span>
+                <span class="badge badge-${c.status}" style="flex-shrink:0;">${liveDot}${escapeHtml(c.status_label)}</span>
+                ${noteBadge}
               </div>
               <div class="course-meta">
                 <span class="badge badge-unmarked">${escapeHtml(c.group_name)}</span>
-                ${c.description ? `<span>${escapeHtml(c.description)}</span>` : ""}
+                ${c.description ? `<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(c.description)}</span>` : ""}
               </div>
             </div>
 
             <div class="course-row-key">
               <span class="key-chip">${escapeHtml(c.checkin_key)}</span>
-              <button class="btn btn-sm" data-copy-key="${escapeHtml(c.checkin_key)}" type="button" title="复制签到 Key">复制Key</button>
-              <button class="btn btn-sm" data-copy-url="${escapeHtml(shareUrl)}" type="button" title="复制局域网签到链接">链接</button>
+              <button class="btn icon-btn-sm" data-copy-key="${escapeHtml(c.checkin_key)}" type="button" title="复制签到 Key">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              </button>
+              <button class="btn icon-btn-sm" data-copy-url="${escapeHtml(shareUrl)}" type="button" title="复制局域网签到链接">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+              </button>
             </div>
 
             <div class="course-row-time">
@@ -812,33 +940,41 @@
 
             <div class="course-row-stats">
               ${renderProgressBar(s)}
-              <div class="mini-summary tabular" style="font-size:11.5px;">
-                <span style="color:var(--normal); font-weight:600;">正常 ${s.normal_count}</span>
-                <span style="color:var(--late); font-weight:600;">迟到 ${s.late_total_count}</span>
-                <span style="color:var(--early); font-weight:600;">早退 ${s.early_leave_total_count}</span>
-                <span style="color:var(--absent); font-weight:600;">缺勤 ${s.absent_marked_count}</span>
-                ${s.unmarked_count > 0 ? `<span style="color:var(--ink-muted);">未签 ${s.unmarked_count}</span>` : ""}
+              <div class="row-stats-nums" title="正常 ${s.normal_count} · 迟到 ${s.late_total_count} · 早退 ${s.early_leave_total_count} · 请假 ${s.leave_count || 0} · 缺勤 ${s.absent_marked_count}">
+                <span style="color:var(--normal);">正常 ${s.normal_count}</span>
+                <span style="color:var(--late);">迟到 ${s.late_total_count}</span>
+                <span style="color:var(--early);">早退 ${s.early_leave_total_count}</span>
+                <span style="color:var(--leave);">请假 ${s.leave_count || 0}</span>
+                <span style="color:var(--absent);">缺勤 ${s.absent_marked_count}</span>
               </div>
             </div>
 
             <div class="course-row-actions">
-              ${actionButtons}
+              <button class="btn btn-accent btn-sm" data-view-att="${c.id}" type="button">签到详情</button>
+              ${noteButton}
+              ${moreMenuList}
             </div>
           </article>
         `;
         }
 
+        const primaryCardBtn =
+          c.status !== "in_progress"
+            ? `<button class="btn btn-success btn-sm" data-manual-start="${c.id}" type="button">允许签入</button>`
+            : `<button class="btn btn-danger-solid btn-sm" data-manual-end="${c.id}" type="button">手动终止</button>`;
+
         return `
         <article class="course-card status-${c.status}">
           <div class="course-card-top">
-            <div>
+            <div style="min-width:0;">
               <h3 class="course-title">${escapeHtml(c.title)}</h3>
               <div class="course-meta">
                 <span class="badge badge-unmarked">${escapeHtml(c.group_name)}</span>
+                ${noteBadge}
                 ${c.description ? `<span>${escapeHtml(c.description)}</span>` : ""}
               </div>
             </div>
-            <span class="badge badge-${c.status}">${liveDot}${escapeHtml(c.status_label)}</span>
+            <span class="badge badge-${c.status}" style="flex-shrink:0;">${liveDot}${escapeHtml(c.status_label)}</span>
           </div>
 
           <div class="key-ticket">
@@ -871,39 +1007,85 @@
               <span class="badge badge-normal">正常 ${s.normal_count}</span>
               <span class="badge badge-late">迟到 ${s.late_total_count}</span>
               <span class="badge badge-early_leave">早退 ${s.early_leave_total_count}</span>
+              <span class="badge badge-leave">请假 ${s.leave_count || 0}</span>
               <span class="badge badge-absent">缺勤 ${s.absent_marked_count}</span>
-              <span class="badge badge-unmarked">未签 ${s.unmarked_count}</span>
+              ${s.unmarked_count > 0 ? `<span class="badge badge-unmarked">未签 ${s.unmarked_count}</span>` : ""}
             </div>
           </div>
 
           <div class="course-actions">
-            ${actionButtons}
+            ${primaryCardBtn}
+            <button class="btn btn-accent btn-sm" data-view-att="${c.id}" type="button">签到详情</button>
+            ${noteButton}
+            <div style="margin-left:auto;">${moreMenuList}</div>
           </div>
         </article>
       `;
       })
       .join("");
 
+    container.querySelectorAll("[data-more-toggle]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const cid = btn.dataset.moreToggle;
+        const menu = container.querySelector(`[data-more-menu="${cid}"]`);
+        const host = btn.closest(".course-row, .course-card");
+        const wasOpen = menu && !menu.classList.contains("hidden");
+        closeAllCourseMenus();
+        if (menu && !wasOpen) {
+          menu.classList.remove("hidden");
+          if (host) host.classList.add("menu-open");
+        }
+      });
+    });
+
     container.querySelectorAll("[data-copy-key]").forEach((btn) => {
-      btn.addEventListener("click", () => copyText(btn.dataset.copyKey, "签到 Key"));
+      btn.addEventListener("click", () => {
+        closeAllCourseMenus();
+        copyText(btn.dataset.copyKey, "签到 Key");
+      });
     });
     container.querySelectorAll("[data-copy-url]").forEach((btn) => {
-      btn.addEventListener("click", () => copyText(btn.dataset.copyUrl, "局域网签到链接"));
+      btn.addEventListener("click", () => {
+        closeAllCourseMenus();
+        copyText(btn.dataset.copyUrl, "局域网签到链接");
+      });
     });
     container.querySelectorAll("[data-manual-start]").forEach((btn) => {
-      btn.addEventListener("click", () => handleManualStart(Number(btn.dataset.manualStart)));
+      btn.addEventListener("click", () => {
+        closeAllCourseMenus();
+        handleManualStart(Number(btn.dataset.manualStart));
+      });
     });
     container.querySelectorAll("[data-manual-end]").forEach((btn) => {
-      btn.addEventListener("click", () => handleManualEnd(Number(btn.dataset.manualEnd)));
+      btn.addEventListener("click", () => {
+        closeAllCourseMenus();
+        handleManualEnd(Number(btn.dataset.manualEnd));
+      });
     });
     container.querySelectorAll("[data-view-att]").forEach((btn) => {
-      btn.addEventListener("click", () => openAttendanceModal(Number(btn.dataset.viewAtt)));
+      btn.addEventListener("click", () => {
+        closeAllCourseMenus();
+        openAttendanceModal(Number(btn.dataset.viewAtt));
+      });
+    });
+    container.querySelectorAll("[data-open-ann]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        closeAllCourseMenus();
+        openCourseAnnotationsModal(Number(btn.dataset.openAnn));
+      });
     });
     container.querySelectorAll("[data-edit-course]").forEach((btn) => {
-      btn.addEventListener("click", () => openEditCourseModal(Number(btn.dataset.editCourse)));
+      btn.addEventListener("click", () => {
+        closeAllCourseMenus();
+        openEditCourseModal(Number(btn.dataset.editCourse));
+      });
     });
     container.querySelectorAll("[data-delete-course]").forEach((btn) => {
-      btn.addEventListener("click", () => handleDeleteCourse(Number(btn.dataset.deleteCourse)));
+      btn.addEventListener("click", () => {
+        closeAllCourseMenus();
+        handleDeleteCourse(Number(btn.dataset.deleteCourse));
+      });
     });
   }
 
@@ -1093,12 +1275,22 @@
     document.getElementById("attModalSubtitle").textContent =
       `分组：${c.group_name} · Key：${c.checkin_key} · 状态：${c.status_label} · ${formatDateTime(c.checkin_start_time)} → ${formatDateTime(c.auto_end_time)}`;
 
+    const openAnnBtn = document.getElementById("attOpenAnnotationsBtn");
+    if (openAnnBtn) {
+      const hasNotes = Boolean((c.annotations || "").trim());
+      openAnnBtn.classList.toggle("has-notes", hasNotes);
+      openAnnBtn.innerHTML = `
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+        ${hasNotes ? '<span class="note-dot"></span>课程批注' : "课程批注"}
+      `;
+    }
+
     document.getElementById("attSummaryGrid").innerHTML = `
       <div class="stat-box"><div class="stat-label">总人数</div><div class="stat-value">${s.total_members}</div></div>
       <div class="stat-box"><div class="stat-label">正常</div><div class="stat-value" style="color:var(--normal);">${s.normal_count}</div></div>
       <div class="stat-box"><div class="stat-label">迟到(含共选)</div><div class="stat-value" style="color:var(--late);">${s.late_total_count}</div></div>
       <div class="stat-box"><div class="stat-label">早退(含共选)</div><div class="stat-value" style="color:var(--early);">${s.early_leave_total_count}</div></div>
-      <div class="stat-box"><div class="stat-label">迟到+早退</div><div class="stat-value" style="color:var(--early-deep);">${s.late_and_early_leave_count}</div></div>
+      <div class="stat-box"><div class="stat-label">请假</div><div class="stat-value" style="color:var(--leave);">${s.leave_count || 0}</div></div>
       <div class="stat-box"><div class="stat-label">已标缺勤</div><div class="stat-value" style="color:var(--absent);">${s.absent_marked_count}</div></div>
       <div class="stat-box"><div class="stat-label">未签到</div><div class="stat-value" style="color:var(--ink-muted);">${s.unmarked_count}</div></div>
     `;
@@ -1126,6 +1318,7 @@
             <div class="member-cell">
               <div class="avatar ${avatarToneClass(entry.statuses)}">${escapeHtml(avatarInitial(entry.name))}</div>
               <strong>${escapeHtml(entry.name)}</strong>
+              <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:11.2px; color:var(--gold-deep);" data-att-mention="${escapeHtml(entry.name)}" title="在独立批注窗口中插入该成员姓名">+ 批注</button>
             </div>
           </td>
           <td class="mono" style="color:var(--ink-secondary);">${escapeHtml(entry.member_code || "-")}</td>
@@ -1136,6 +1329,7 @@
               ${pill("normal", "正常")}
               ${pill("late", "迟到")}
               ${pill("early_leave", "早退")}
+              ${pill("leave", "请假")}
               ${pill("absent", "缺勤")}
             </div>
           </td>
@@ -1143,6 +1337,12 @@
       `;
       })
       .join("");
+
+    tbody.querySelectorAll("[data-att-mention]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        openCourseAnnotationsModal(c.id, btn.dataset.attMention);
+      });
+    });
 
     tbody.querySelectorAll("[data-att-member]").forEach((btn) => {
       btn.addEventListener("click", async () => {
@@ -1177,8 +1377,143 @@
     });
   }
 
+  document.getElementById("attOpenAnnotationsBtn").addEventListener("click", () => {
+    if (state.attendanceCourseId) {
+      openCourseAnnotationsModal(state.attendanceCourseId);
+    }
+  });
+
   document.getElementById("attSearchInput").addEventListener("input", () => renderAttendanceDetail());
   document.getElementById("attRefreshBtn").addEventListener("click", () => refreshAttendanceDetail());
+
+  // ==================== STANDALONE COURSE ANNOTATIONS MODAL ====================
+  async function openCourseAnnotationsModal(courseId, prefillMemberName = "") {
+    state.standaloneAnnCourseId = courseId;
+    state.standaloneAnnDirty = false;
+    openModal("courseAnnotationsModal");
+    await refreshStandaloneAnnotations(true);
+    if (prefillMemberName) {
+      insertMemberIntoStandaloneAnn(prefillMemberName);
+    }
+  }
+
+  async function refreshStandaloneAnnotations(forceSync = false) {
+    if (!state.standaloneAnnCourseId) return;
+    try {
+      state.standaloneAnnDetail = await api(`/api/courses/${state.standaloneAnnCourseId}/attendance`);
+      renderStandaloneAnnotations(forceSync);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  function renderStandaloneAnnPreview() {
+    const d = state.standaloneAnnDetail;
+    const inputEl = document.getElementById("standaloneAnnInput");
+    const previewEl = document.getElementById("standaloneAnnPreview");
+    if (!inputEl || !previewEl) return;
+    const names = d ? (d.entries || []).map((e) => e.name) : [];
+    previewEl.innerHTML = highlightAnnotationsHtml(inputEl.value, names);
+  }
+
+  function insertMemberIntoStandaloneAnn(memberName) {
+    const input = document.getElementById("standaloneAnnInput");
+    if (!input) return;
+    const prefix = input.value && !input.value.endsWith("\n") && !input.value.endsWith(" ") ? "\n" : "";
+    input.value = `${input.value}${prefix}@${memberName} `;
+    state.standaloneAnnDirty = true;
+    renderStandaloneAnnPreview();
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+
+  function renderStandaloneAnnotations(forceSync = false) {
+    const d = state.standaloneAnnDetail;
+    if (!d) return;
+    const c = d.course;
+
+    document.getElementById("standaloneAnnTitle").textContent = `${c.title} · 课程批注`;
+    document.getElementById("standaloneAnnSubtitle").textContent =
+      `分组：${c.group_name} · Key：${c.checkin_key} · 状态：${c.status_label}`;
+    document.getElementById("standaloneAnnUpdatedAt").textContent = c.annotations_updated_at
+      ? `最后更新：${formatDateTime(c.annotations_updated_at)}`
+      : (c.annotations || "").trim()
+      ? "已记录批注"
+      : "暂无批注";
+
+    const inputEl = document.getElementById("standaloneAnnInput");
+    if (inputEl && (forceSync || !state.standaloneAnnDirty)) {
+      inputEl.value = c.annotations || "";
+      state.standaloneAnnDirty = false;
+    }
+
+    const chipsEl = document.getElementById("standaloneAnnMemberChips");
+    if (chipsEl) {
+      const entries = d.entries || [];
+      chipsEl.innerHTML = entries.length
+        ? entries
+            .map(
+              (e) =>
+                `<button type="button" class="ann-member-chip" data-standalone-mention="${escapeHtml(e.name)}">+ ${escapeHtml(e.name)}</button>`
+            )
+            .join("")
+        : `<span style="font-size:12px; color:var(--ink-faint);">该分组暂无成员</span>`;
+
+      chipsEl.querySelectorAll("[data-standalone-mention]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          insertMemberIntoStandaloneAnn(btn.dataset.standaloneMention);
+        });
+      });
+    }
+
+    renderStandaloneAnnPreview();
+  }
+
+  async function saveStandaloneAnnotations() {
+    if (!state.standaloneAnnCourseId) return;
+    const btn = document.getElementById("saveStandaloneAnnBtn");
+    const content = document.getElementById("standaloneAnnInput").value;
+    btn.disabled = true;
+    btn.textContent = "保存中...";
+    try {
+      const res = await api(`/api/courses/${state.standaloneAnnCourseId}/annotations`, {
+        method: "PUT",
+        body: { annotations: content },
+      });
+      if (state.standaloneAnnDetail?.course) {
+        state.standaloneAnnDetail.course.annotations = res.annotations;
+        state.standaloneAnnDetail.course.annotations_updated_at = res.annotations_updated_at;
+      }
+      if (state.attendanceDetail?.course && state.attendanceCourseId === state.standaloneAnnCourseId) {
+        state.attendanceDetail.course.annotations = res.annotations;
+        state.attendanceDetail.course.annotations_updated_at = res.annotations_updated_at;
+        renderAttendanceDetail();
+      }
+      state.standaloneAnnDirty = false;
+      renderStandaloneAnnotations(true);
+      loadCourses();
+      if (state.activeTab === "overview") loadOverview(true);
+      showToast("课程批注已保存", "success");
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "保存批注";
+    }
+  }
+
+  document.getElementById("standaloneAnnInput").addEventListener("input", () => {
+    state.standaloneAnnDirty = true;
+    renderStandaloneAnnPreview();
+  });
+  document.getElementById("standaloneAnnInput").addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === "Enter" || e.key.toLowerCase() === "s")) {
+      e.preventDefault();
+      saveStandaloneAnnotations();
+    }
+  });
+  document.getElementById("saveStandaloneAnnBtn").addEventListener("click", () => saveStandaloneAnnotations());
+  document.getElementById("refreshStandaloneAnnBtn").addEventListener("click", () => refreshStandaloneAnnotations(true));
 
   document.getElementById("attMarkUnmarkedAbsentBtn").addEventListener("click", async () => {
     if (!state.attendanceCourseId) return;
@@ -1236,6 +1571,7 @@
     ],
     member: [
       { value: "absent_desc", label: "按缺勤次数（高 → 低）" },
+      { value: "leave_desc", label: "按请假次数（高 → 低）" },
       { value: "late_desc", label: "按迟到次数（高 → 低）" },
       { value: "early_desc", label: "按早退次数（高 → 低）" },
       { value: "rate_asc", label: "按出勤率（低 → 高）" },
@@ -1392,7 +1728,7 @@
 
     document.getElementById("ov-kpi-absent").textContent = `${t.absent_marked_count}`;
     document.getElementById("ov-kpi-anomaly-sub").textContent =
-      `迟到 ${t.late_total_count} · 早退 ${t.early_leave_total_count} · 迟到+早退 ${t.late_and_early_leave_count}`;
+      `请假 ${t.leave_count || 0} · 迟到 ${t.late_total_count} · 早退 ${t.early_leave_total_count} · 迟到+早退 ${t.late_and_early_leave_count}`;
 
     document.getElementById("ovPieScopeBadge").textContent =
       t.started_courses_count > 0 ? `分区内已开 ${t.started_courses_count} 门课程` : "分区内暂无已开课程";
@@ -1404,6 +1740,7 @@
       { label: "仅迟到", count: t.late_only_count || 0, color: "#d97706" },
       { label: "仅早退", count: t.early_leave_only_count || 0, color: "#7c3aed" },
       { label: "迟到+早退", count: t.late_and_early_leave_count || 0, color: "#a21caf" },
+      { label: "请假", count: t.leave_count || 0, color: "#0284c7" },
       { label: "缺勤", count: t.absent_marked_count || 0, color: "#e11d48" },
     ];
     if ((t.unmarked_count || 0) > 0) {
@@ -1472,6 +1809,7 @@
             late_and_early_leave_count: g.late_and_early_leave_count,
             late_total_count: g.late_total_count,
             early_leave_total_count: g.early_leave_total_count,
+            leave_count: g.leave_count || 0,
             absent_marked_count: g.absent_count,
             unmarked_count: 0,
           };
@@ -1489,6 +1827,7 @@
               <span>正常 ${g.normal_count}</span>
               <span>迟到 ${g.late_total_count}</span>
               <span>早退 ${g.early_leave_total_count}</span>
+              <span>请假 ${g.leave_count || 0}</span>
               <span>缺勤 ${g.absent_count}</span>
             </div>
           </div>
@@ -1566,6 +1905,7 @@
     );
     const sorters = {
       absent_desc: (a, b) => b.absent_count - a.absent_count || a.attendance_rate - b.attendance_rate,
+      leave_desc: (a, b) => (b.leave_count || 0) - (a.leave_count || 0) || b.absent_count - a.absent_count,
       late_desc: (a, b) => b.late_count - a.late_count || b.absent_count - a.absent_count,
       early_desc: (a, b) => b.early_leave_count - a.early_leave_count || b.absent_count - a.absent_count,
       rate_asc: (a, b) => a.attendance_rate - b.attendance_rate || b.absent_count - a.absent_count,
@@ -1589,7 +1929,7 @@
           <th>状态</th>
           <th>签入时间窗口</th>
           <th style="min-width:170px;">签到分布</th>
-          <th>正常 / 迟到 / 早退 / 缺勤</th>
+          <th>正常 / 迟到 / 早退 / 请假 / 缺勤</th>
           <th>出勤率</th>
           <th style="width:96px;">操作</th>
         </tr>
@@ -1602,7 +1942,7 @@
           <th>已开 / 总课程</th>
           <th>总人次</th>
           <th style="min-width:160px;">签到分布</th>
-          <th>正常 / 迟到 / 早退 / 缺勤</th>
+          <th>正常 / 迟到 / 早退 / 请假 / 缺勤</th>
           <th>正常率</th>
           <th>出勤率</th>
           <th style="width:105px;">操作</th>
@@ -1618,6 +1958,7 @@
           <th>正常</th>
           <th>迟到</th>
           <th>早退</th>
+          <th>请假</th>
           <th>缺勤</th>
           <th>出勤率</th>
           <th style="width:105px;">逐课明细</th>
@@ -1644,6 +1985,7 @@
             late_and_early_leave_count: c.late_and_early_leave_count,
             late_total_count: c.late_total_count,
             early_leave_total_count: c.early_leave_total_count,
+            leave_count: c.leave_count || 0,
             absent_marked_count: c.absent_count,
             unmarked_count: c.unmarked_count,
           };
@@ -1652,6 +1994,7 @@
           <tr class="tabular">
             <td>
               <strong>${escapeHtml(c.title)}</strong>
+              ${c.has_annotations ? `<button type="button" class="badge note-badge-btn" style="margin-left:5px; font-size:10.5px;" data-ov-open-ann="${c.course_id}" title="在独立窗口中查看课程批注">含批注</button>` : ""}
               <div class="mono" style="font-size:11.5px; color:var(--ink-faint);">Key: ${escapeHtml(c.checkin_key)}</div>
             </td>
             <td>${escapeHtml(c.group_name)}</td>
@@ -1665,10 +2008,16 @@
               <span style="color:var(--normal); font-weight:600;">${c.normal_count}</span> /
               <span style="color:var(--late); font-weight:600;">${c.late_total_count}</span> /
               <span style="color:var(--early); font-weight:600;">${c.early_leave_total_count}</span> /
+              <span style="color:var(--leave); font-weight:600;">${c.leave_count || 0}</span> /
               <span style="color:var(--absent); font-weight:600;">${c.absent_count}</span>
             </td>
             <td>${c.status === "not_started" ? '<span class="badge badge-unmarked">未开始</span>' : rateBadgeHtml(c.attendance_rate, c.total_members)}</td>
-            <td><button class="btn btn-sm" data-ov-view-course="${c.course_id}" type="button">签到详情</button></td>
+            <td>
+              <div style="display:flex; gap:5px; white-space:nowrap;">
+                <button class="btn btn-sm" data-ov-view-course="${c.course_id}" type="button">详情</button>
+                <button class="btn btn-sm note-btn-pill ${c.has_annotations ? "has-notes" : ""}" data-ov-open-ann="${c.course_id}" type="button">批注</button>
+              </div>
+            </td>
           </tr>
         `;
         })
@@ -1676,6 +2025,9 @@
 
       tbody.querySelectorAll("[data-ov-view-course]").forEach((btn) => {
         btn.addEventListener("click", () => openAttendanceModal(Number(btn.dataset.ovViewCourse)));
+      });
+      tbody.querySelectorAll("[data-ov-open-ann]").forEach((btn) => {
+        btn.addEventListener("click", () => openCourseAnnotationsModal(Number(btn.dataset.ovOpenAnn)));
       });
       return;
     }
@@ -1691,6 +2043,7 @@
             late_and_early_leave_count: g.late_and_early_leave_count,
             late_total_count: g.late_total_count,
             early_leave_total_count: g.early_leave_total_count,
+            leave_count: g.leave_count || 0,
             absent_marked_count: g.absent_count,
             unmarked_count: 0,
           };
@@ -1706,6 +2059,7 @@
               <span style="color:var(--normal); font-weight:600;">${g.normal_count}</span> /
               <span style="color:var(--late); font-weight:600;">${g.late_total_count}</span> /
               <span style="color:var(--early); font-weight:600;">${g.early_leave_total_count}</span> /
+              <span style="color:var(--leave); font-weight:600;">${g.leave_count || 0}</span> /
               <span style="color:var(--absent); font-weight:600;">${g.absent_count}</span>
             </td>
             <td class="mono">${g.total_slots ? `${g.normal_rate}%` : "-"}</td>
@@ -1739,7 +2093,7 @@
           expanded && m.course_records && m.course_records.length
             ? `
             <tr class="member-expand-row">
-              <td colspan="10">
+              <td colspan="11">
                 <div style="font-size:12px; font-weight:600; color:var(--ink-muted); margin-bottom:8px;">
                   「${escapeHtml(m.name)}」在当前统计分区内的逐课签到记录（共 ${m.course_records.length} 门）：
                 </div>
@@ -1766,7 +2120,7 @@
             </tr>
           `
             : expanded
-            ? `<tr class="member-expand-row"><td colspan="10" style="color:var(--ink-muted); font-size:12.5px;">该成员在当前统计分区内暂无已开课程记录</td></tr>`
+            ? `<tr class="member-expand-row"><td colspan="11" style="color:var(--ink-muted); font-size:12.5px;">该成员在当前统计分区内暂无已开课程记录</td></tr>`
             : "";
 
         return `
@@ -1783,6 +2137,7 @@
           <td class="mono" style="color:var(--normal); font-weight:600;">${m.normal_count}</td>
           <td class="mono" style="color:var(--late); font-weight:600;">${m.late_count}</td>
           <td class="mono" style="color:var(--early); font-weight:600;">${m.early_leave_count}</td>
+          <td class="mono" style="color:var(--leave); font-weight:600;">${m.leave_count || 0}</td>
           <td class="mono" style="color:var(--absent); font-weight:600;">${m.absent_count}</td>
           <td>${rateBadgeHtml(m.attendance_rate, m.courses_count)}</td>
           <td>
@@ -1816,7 +2171,7 @@
     let header = [];
     let body = [];
     if (dim === "course") {
-      header = ["课程名称", "签到Key", "所属分组", "状态", "允许签入时间", "自动终止时间", "总人数", "正常", "迟到", "早退", "迟到+早退", "缺勤", "正常率", "出勤率"];
+      header = ["课程名称", "签到Key", "所属分组", "状态", "允许签入时间", "自动终止时间", "总人数", "正常", "迟到", "早退", "迟到+早退", "请假", "缺勤", "正常率", "出勤率"];
       body = rows.map((c) => [
         c.title,
         c.checkin_key,
@@ -1829,12 +2184,13 @@
         c.late_total_count,
         c.early_leave_total_count,
         c.late_and_early_leave_count,
+        c.leave_count || 0,
         c.absent_count,
         `${c.normal_rate}%`,
         `${c.attendance_rate}%`,
       ]);
     } else if (dim === "group") {
-      header = ["分组名称", "成员数", "已开课程数", "总课程数", "统计总人次", "正常", "迟到", "早退", "迟到+早退", "缺勤", "正常率", "出勤率"];
+      header = ["分组名称", "成员数", "已开课程数", "总课程数", "统计总人次", "正常", "迟到", "早退", "迟到+早退", "请假", "缺勤", "正常率", "出勤率"];
       body = rows.map((g) => [
         g.group_name,
         g.member_count,
@@ -1845,12 +2201,13 @@
         g.late_total_count,
         g.early_leave_total_count,
         g.late_and_early_leave_count,
+        g.leave_count || 0,
         g.absent_count,
         `${g.normal_rate}%`,
         `${g.attendance_rate}%`,
       ]);
     } else {
-      header = ["姓名", "编号", "所属分组", "已开课次", "正常", "迟到", "早退", "迟到+早退", "缺勤", "正常率", "出勤率"];
+      header = ["姓名", "编号", "所属分组", "已开课次", "正常", "迟到", "早退", "迟到+早退", "请假", "缺勤", "正常率", "出勤率"];
       body = rows.map((m) => [
         m.name,
         m.member_code,
@@ -1860,6 +2217,7 @@
         m.late_count,
         m.early_leave_count,
         m.late_and_early_leave_count,
+        m.leave_count || 0,
         m.absent_count,
         `${m.normal_rate}%`,
         `${m.attendance_rate}%`,
@@ -2332,12 +2690,27 @@
       }
     });
 
+    // Admin Token status
+    const tokenMaskedEl = document.getElementById("settingsTokenMasked");
+    const tokenStatusBadge = document.getElementById("settingsTokenStatusBadge");
+    if (tokenMaskedEl) tokenMaskedEl.textContent = s.admin_token_masked || "****";
+    if (tokenStatusBadge) {
+      if (s.using_default_token) {
+        tokenStatusBadge.className = "badge badge-late";
+        tokenStatusBadge.textContent = "默认 Token，建议修改";
+      } else {
+        tokenStatusBadge.className = "badge badge-normal";
+        tokenStatusBadge.textContent = "已自定义 Token";
+      }
+    }
+
     // Endpoints table
     const rows = [
       {
         name: "本机回环 (Loopback)",
         ip: "127.0.0.1",
         attendUrl: c.local_attend_url,
+        adviceUrl: c.local_advice_url || c.local_attend_url.replace(/\/attend$/, "/advice"),
         adminUrl: c.local_admin_url,
         isLocal: true,
         recommended: false,
@@ -2346,6 +2719,7 @@
         name: it.name,
         ip: it.ip,
         attendUrl: it.attend_url,
+        adviceUrl: it.advice_url || it.attend_url.replace(/\/attend$/, "/advice"),
         adminUrl: it.admin_url,
         isLocal: false,
         recommended: Boolean(it.is_recommended),
@@ -2376,6 +2750,16 @@
           </td>
           <td>
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="mono" style="font-size:12.2px; color:${attendAllowed ? "var(--ink)" : "var(--ink-faint)"};">${escapeHtml(row.adviceUrl)}</span>
+              ${
+                attendAllowed
+                  ? `<button class="btn btn-sm" data-settings-copy="${escapeHtml(row.adviceUrl)}" data-copy-label="建议箱地址" type="button">复制</button>`
+                  : `<span class="badge badge-unmarked">已限制仅本机</span>`
+              }
+            </div>
+          </td>
+          <td>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <span class="mono" style="font-size:12.2px; color:${adminAllowed ? "var(--ink)" : "var(--ink-faint)"};">${escapeHtml(row.adminUrl)}</span>
               ${
                 adminAllowed
@@ -2396,7 +2780,7 @@
 
   async function updateRouteAccess(patch) {
     if (patch.admin_access === "lan" && state.settingsData?.settings?.admin_access !== "lan") {
-      if (!confirm("确认将 /admin 管理后台与管理 API 开放给局域网？开放后同局域网设备无需密码即可访问管理端。")) {
+      if (!confirm("确认将 /admin 管理后台与管理 API 开放给局域网？访问时仍需通过管理员 Token 鉴权，请确保已修改默认 Token。")) {
         return;
       }
     }
@@ -2675,7 +3059,251 @@
     }
   });
 
-  // ==================== 10s AUTO REFRESH ====================
+  // ==================== ADVICES MANAGEMENT ====================
+  function updateAdvicePendingBadge(pendingCount) {
+    const badge = document.getElementById("advicesPendingBadge");
+    if (!badge) return;
+    if (pendingCount > 0) {
+      badge.textContent = pendingCount > 99 ? "99+" : String(pendingCount);
+      badge.classList.remove("hidden");
+    } else {
+      badge.classList.add("hidden");
+    }
+  }
+
+  async function loadAdvices(silent = true) {
+    const params = new URLSearchParams();
+    if (state.adviceFilterStatus) params.set("status", state.adviceFilterStatus);
+    if (state.adviceFilterAnonymous) params.set("anonymous", state.adviceFilterAnonymous);
+    const kw = document.getElementById("adviceSearchInput")?.value.trim();
+    if (kw) params.set("search", kw);
+    const qs = params.toString() ? `?${params.toString()}` : "";
+
+    try {
+      const data = await api(`/api/admin/advices${qs}`);
+      state.advices = data.items || [];
+      state.adviceCounts = data.counts || { all: 0, pending: 0, reviewed: 0, adopted: 0 };
+      renderAdvices();
+      if (!silent) showToast("建议箱已刷新", "success");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  function renderAdvices() {
+    const c = state.adviceCounts;
+    for (const k of ["all", "pending", "reviewed", "adopted"]) {
+      const val = c[k] ?? 0;
+      const kpi = document.getElementById(`adv-kpi-${k}`);
+      if (kpi) kpi.textContent = val;
+      const cnt = document.getElementById(`adv-count-${k}`);
+      if (cnt) cnt.textContent = val;
+    }
+    updateAdvicePendingBadge(c.pending || 0);
+
+    const listEl = document.getElementById("advicesList");
+    const emptyEl = document.getElementById("advicesEmpty");
+    if (!listEl || !emptyEl) return;
+
+    if (!state.advices.length) {
+      listEl.innerHTML = "";
+      emptyEl.classList.remove("hidden");
+      return;
+    }
+    emptyEl.classList.add("hidden");
+
+    const statusBadgeClass = {
+      pending: "badge-late",
+      reviewed: "badge-not_started",
+      adopted: "badge-normal",
+    };
+
+    listEl.innerHTML = state.advices
+      .map((item) => {
+        const authorBadge = item.is_anonymous
+          ? `<span class="badge badge-unmarked">匿名提交</span>`
+          : `<span class="badge badge-leave">实名：${escapeHtml(item.author_name || "未署名")}${item.contact ? ` · ${escapeHtml(item.contact)}` : ""}</span>`;
+        return `
+        <article class="advice-card status-${escapeHtml(item.status)}" data-advice-card="${item.id}">
+          <div class="advice-card-head">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="badge ${statusBadgeClass[item.status] || "badge-unmarked"}">${escapeHtml(item.status_label)}</span>
+              <span class="badge badge-not_started">${escapeHtml(item.category)}</span>
+              ${authorBadge}
+              <span class="mono" style="font-size:11.5px; color:var(--ink-faint);">#${item.id}</span>
+            </div>
+            <div class="mono" style="font-size:12px; color:var(--ink-muted);">
+              ${formatDateTime(item.created_at)}${item.client_ip ? ` · ${escapeHtml(item.client_ip)}` : ""}
+            </div>
+          </div>
+
+          <div class="advice-content-box">${escapeHtml(item.content)}</div>
+
+          <div class="advice-admin-bar">
+            <div class="scope-switch" role="group" aria-label="建议处理状态">
+              <button type="button" class="scope-btn ${item.status === "pending" ? "active active-lan-warn" : ""}" data-adv-set-status="${item.id}" data-status-val="pending">待查看</button>
+              <button type="button" class="scope-btn ${item.status === "reviewed" ? "active active-local" : ""}" data-adv-set-status="${item.id}" data-status-val="reviewed">已阅</button>
+              <button type="button" class="scope-btn ${item.status === "adopted" ? "active active-lan" : ""}" data-adv-set-status="${item.id}" data-status-val="adopted">已采纳</button>
+            </div>
+
+            <div class="advice-note-row">
+              <input class="input" data-adv-note-input="${item.id}" value="${escapeHtml(item.admin_note || "")}" placeholder="填写管理员处理备注或回复记录..." style="padding:6px 10px; font-size:12.5px;" />
+              <button class="btn btn-sm" data-adv-save-note="${item.id}" type="button">保存备注</button>
+              <button class="btn btn-danger btn-sm" data-adv-delete="${item.id}" type="button">删除</button>
+            </div>
+          </div>
+        </article>
+      `;
+      })
+      .join("");
+
+    listEl.querySelectorAll("[data-adv-set-status]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.dataset.advSetStatus);
+        const nextStatus = btn.dataset.statusVal;
+        try {
+          await api(`/api/admin/advices/${id}`, {
+            method: "PATCH",
+            body: { status: nextStatus },
+          });
+          await loadAdvices(true);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    });
+
+    listEl.querySelectorAll("[data-adv-save-note]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.dataset.advSaveNote);
+        const input = listEl.querySelector(`[data-adv-note-input="${id}"]`);
+        try {
+          await api(`/api/admin/advices/${id}`, {
+            method: "PATCH",
+            body: { admin_note: input ? input.value : "" },
+          });
+          showToast("管理员备注已保存", "success");
+          await loadAdvices(true);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    });
+
+    listEl.querySelectorAll("[data-adv-delete]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.dataset.advDelete);
+        if (!confirm(`确定删除建议 #${id}？`)) return;
+        try {
+          await api(`/api/admin/advices/${id}`, { method: "DELETE" });
+          showToast("建议已删除", "success");
+          await loadAdvices(true);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    });
+  }
+
+  document.querySelectorAll("#adviceStatusFilters .filter-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.adviceFilterStatus = btn.dataset.advStatus;
+      document
+        .querySelectorAll("#adviceStatusFilters .filter-pill")
+        .forEach((b) => b.classList.toggle("active", b === btn));
+      loadAdvices(true);
+    });
+  });
+
+  document.getElementById("adviceAnonFilter").addEventListener("change", (e) => {
+    state.adviceFilterAnonymous = e.target.value;
+    loadAdvices(true);
+  });
+
+  document.getElementById("adviceSearchInput").addEventListener("input", () => loadAdvices(true));
+  document.getElementById("refreshAdvicesBtn").addEventListener("click", () => loadAdvices(false));
+  document.getElementById("copyAdviceUrlBtn").addEventListener("click", () => {
+    copyText(state.lanBaseAdviceUrl, "手机端建议箱地址");
+  });
+
+  // ==================== ADMIN TOKEN AUTH & SETTINGS FORM ====================
+  function wirePasswordToggle(btnId, inputId) {
+    const btn = document.getElementById(btnId);
+    const inp = document.getElementById(inputId);
+    if (!btn || !inp) return;
+    btn.addEventListener("click", () => {
+      const showing = inp.type === "text";
+      inp.type = showing ? "password" : "text";
+      btn.textContent = showing ? "显示" : "隐藏";
+    });
+  }
+
+  wirePasswordToggle("toggleLoginTokenVisBtn", "adminTokenLoginInput");
+  wirePasswordToggle("toggleSettingsTokenVisBtn", "newAdminTokenInput");
+
+  document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = document.getElementById("adminTokenLoginInput");
+    const submitBtn = document.getElementById("adminLoginSubmitBtn");
+    const errEl = document.getElementById("adminLoginError");
+    const token = input.value.trim();
+    if (!token) return;
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = "验证中...";
+    errEl.classList.add("hidden");
+    try {
+      await api("/api/auth/login", { method: "POST", body: { token } });
+      input.value = "";
+      hideAuthOverlay();
+      showToast("鉴权通过，欢迎进入管理后台", "success");
+      await bootDashboard();
+    } catch (err) {
+      errEl.textContent = err.message || "Token 验证失败";
+      errEl.classList.remove("hidden");
+      input.select();
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "验证并进入后台";
+    }
+  });
+
+  document.getElementById("adminLogoutBtn").addEventListener("click", async () => {
+    try {
+      await api("/api/auth/logout", { method: "POST" });
+    } catch {
+      // ignore
+    }
+    state.booted = false;
+    showAuthOverlay("");
+    showToast("已退出管理员登录", "info");
+  });
+
+  document.getElementById("adminTokenForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = document.getElementById("newAdminTokenInput");
+    const nextToken = input.value.trim();
+    if (nextToken.length < 4) {
+      showToast("管理员 Token 长度至少为 4 位", "error");
+      return;
+    }
+    try {
+      const updated = await api("/api/system/settings", {
+        method: "PUT",
+        body: { admin_token: nextToken },
+      });
+      state.settingsData = updated;
+      input.value = "";
+      renderSettingsPanel();
+      state.storageData = await api("/api/system/storage");
+      renderStoragePanel();
+      showToast("管理员鉴权 Token 已更新并即时生效", "success");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  // ==================== 10s AUTO REFRESH & AUTH BOOT ====================
   function updateAutoRefreshPill() {
     const btn = document.getElementById("courseAutoRefreshBtn");
     const label = document.getElementById("courseAutoRefreshLabel");
@@ -2693,27 +3321,62 @@
     showToast(state.courseAutoRefresh ? "已开启课程页 10 秒定时刷新" : "已暂停定时刷新", "info");
   });
 
-  startClock();
-  loadSystemInfo();
-  loadCourses();
-  loadGroups();
-  updateAutoRefreshPill();
+  async function bootDashboard() {
+    state.booted = true;
+    await Promise.all([
+      loadSystemInfo(true),
+      loadCourses(),
+      loadGroups(),
+      loadAdvices(true),
+    ]);
+    if (state.activeTab === "overview") loadOverview(true);
+    if (state.activeTab === "settings") loadSettingsAndStorage(true);
+  }
 
-  // 1-second ticker driving precise 10s auto-refresh while staying on Courses / Overview
+  async function checkAuthAndBoot() {
+    startClock();
+    updateAutoRefreshPill();
+    try {
+      const status = await api("/api/auth/status");
+      const hintEl = document.getElementById("authDefaultHint");
+      if (hintEl && status.using_default_token === false) {
+        hintEl.textContent = "请输入您自定义的管理员 Token 以登录管理控制台。";
+      }
+      if (status.authenticated) {
+        hideAuthOverlay();
+        await bootDashboard();
+      } else {
+        showAuthOverlay("");
+      }
+    } catch (err) {
+      showAuthOverlay(err.message || "无法连接鉴权服务");
+    }
+  }
+
+  checkAuthAndBoot();
+
+  // 1-second ticker driving precise 10s auto-refresh while staying on Courses / Overview / Advices
   setInterval(() => {
+    if (!state.authenticated) return;
     if (document.visibilityState !== "visible") return;
     if (!state.courseAutoRefresh) return;
 
     const modalOpen = !document.getElementById("attendanceModal").classList.contains("hidden");
-    const onWatchableTab = state.activeTab === "courses" || state.activeTab === "overview";
-    if (!onWatchableTab && !modalOpen) return;
+    const annModalOpen = !document.getElementById("courseAnnotationsModal").classList.contains("hidden");
+    const onWatchableTab =
+      state.activeTab === "courses" ||
+      state.activeTab === "overview" ||
+      state.activeTab === "advices";
+    if (!onWatchableTab && !modalOpen && !annModalOpen) return;
 
     state.autoRefreshCountdown -= 1;
     if (state.autoRefreshCountdown <= 0) {
       state.autoRefreshCountdown = 10;
       if (state.activeTab === "courses") loadCourses();
       if (state.activeTab === "overview") loadOverview(true);
+      if (state.activeTab === "advices") loadAdvices(true);
       if (modalOpen) refreshAttendanceDetail();
+      if (annModalOpen && !state.standaloneAnnDirty) refreshStandaloneAnnotations(false);
     }
     updateAutoRefreshPill();
   }, 1000);

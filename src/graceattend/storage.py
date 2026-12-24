@@ -110,6 +110,76 @@ class JsonFileStore:
     def verses_path(self) -> Path:
         return self.data_dir / "verses.json"
 
+    def advices_path(self) -> Path:
+        return self.data_dir / "advices.json"
+
+    # ---------- Advices / Suggestions (Data/advices.json) ----------
+
+    def list_advices(self) -> list[dict[str, Any]]:
+        with self._lock:
+            p = self.advices_path()
+            if not p.exists():
+                return []
+            raw = self._read_json(p)
+            items = list(raw.get("items", [])) if isinstance(raw, dict) else []
+            items.sort(key=lambda x: x.get("id", 0), reverse=True)
+            return items
+
+    def save_advices(self, items: list[dict[str, Any]]) -> None:
+        with self._lock:
+            payload = {
+                "updated_at": format_iso(now_local()),
+                "items": items,
+            }
+            self._write_json_atomic(self.advices_path(), payload)
+
+    def add_advice(self, item: dict[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            items = self.list_advices()
+            next_id = max((int(x.get("id", 0)) for x in items), default=0) + 1
+            now_str = format_iso(now_local())
+            record = {
+                "id": next_id,
+                "is_anonymous": bool(item.get("is_anonymous", True)),
+                "author_name": str(item.get("author_name", "")),
+                "contact": str(item.get("contact", "")),
+                "category": str(item.get("category", "功能建议")),
+                "content": str(item.get("content", "")),
+                "status": "pending",
+                "admin_note": "",
+                "client_ip": str(item.get("client_ip", "")),
+                "created_at": now_str,
+                "updated_at": now_str,
+            }
+            items.insert(0, record)
+            self.save_advices(items)
+            return record
+
+    def update_advice(
+        self, advice_id: int, *, status: str | None = None, admin_note: str | None = None
+    ) -> dict[str, Any] | None:
+        with self._lock:
+            items = self.list_advices()
+            target = next((x for x in items if int(x.get("id", -1)) == advice_id), None)
+            if target is None:
+                return None
+            if status is not None:
+                target["status"] = status
+            if admin_note is not None:
+                target["admin_note"] = admin_note
+            target["updated_at"] = format_iso(now_local())
+            self.save_advices(items)
+            return target
+
+    def delete_advice(self, advice_id: int) -> bool:
+        with self._lock:
+            items = self.list_advices()
+            new_items = [x for x in items if int(x.get("id", -1)) != advice_id]
+            if len(new_items) == len(items):
+                return False
+            self.save_advices(new_items)
+            return True
+
     # ---------- Verse Library (Data/verses.json) ----------
 
     def _load_bundled_default_verses(self) -> dict[str, Any]:
@@ -174,9 +244,11 @@ class JsonFileStore:
             if self._settings_cache is not None:
                 return dict(self._settings_cache)
             p = self.settings_path()
+            default_token = os.getenv("GRACEATTEND_ADMIN_TOKEN", "Admin123")
             defaults = {
                 "admin_access": "localhost",
                 "attend_access": "lan",
+                "admin_token": default_token,
                 "updated_at": None,
             }
             if p.exists():
@@ -186,17 +258,32 @@ class JsonFileStore:
                         defaults["admin_access"] = raw["admin_access"]
                     if raw.get("attend_access") in ("localhost", "lan"):
                         defaults["attend_access"] = raw["attend_access"]
+                    if isinstance(raw.get("admin_token"), str) and raw["admin_token"].strip():
+                        defaults["admin_token"] = raw["admin_token"].strip()
                     defaults["updated_at"] = raw.get("updated_at")
                 except (OSError, ValueError):
                     pass
             self._settings_cache = dict(defaults)
             return dict(defaults)
 
-    def save_settings(self, *, admin_access: str, attend_access: str) -> dict[str, Any]:
+    def save_settings(
+        self,
+        *,
+        admin_access: str,
+        attend_access: str,
+        admin_token: str | None = None,
+    ) -> dict[str, Any]:
         with self._lock:
+            current = self.get_settings()
+            token = (
+                admin_token.strip()
+                if isinstance(admin_token, str) and admin_token.strip()
+                else current.get("admin_token", "Admin123")
+            )
             payload = {
                 "admin_access": admin_access,
                 "attend_access": attend_access,
+                "admin_token": token,
                 "updated_at": format_iso(now_local()),
             }
             self._write_json_atomic(self.settings_path(), payload)
